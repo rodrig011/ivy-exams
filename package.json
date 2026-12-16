@@ -1,0 +1,8 @@
+{
+  "name": "ivy-exams",
+  "private": true,
+  "description": "Ivy Exams static site plus the Ask the Tutor function (api/tutor.js) for Vercel.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest"
+  }
+}
