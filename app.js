@@ -4,9 +4,11 @@
   const app = document.getElementById("app");
   const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
-  // Text shown in the footer about the partnership. Set to "" to hide it.
-  const AFFILIATION_TEXT = "In collaboration with Boilerexams";
-  document.getElementById("affiliation").textContent = AFFILIATION_TEXT;
+  // Optional line about a partnership, shown before the footer's fine print. Keep it "" until the
+  // partner has agreed in writing to be named.
+  const AFFILIATION_TEXT = "";
+  const affEl = document.getElementById("affiliation");
+  if (affEl) affEl.textContent = AFFILIATION_TEXT ? AFFILIATION_TEXT + ". " : "";
 
   // ---------- helpers ----------
   const esc = (s) =>
@@ -14,7 +16,6 @@
   const slug = (s) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
   const findCourse = (id) => DATA.courses.find((c) => c.id === id);
   const countQuestions = (course) => course.exams.reduce((n, e) => n + e.questions.length, 0);
-  const compact = (code) => code.replace(/\s+/g, "");
 
   const progress = {
     key: "ivy-exams-progress",
@@ -161,7 +162,7 @@
       (i < crumbs.length - 1 ? '<span class="sep">/</span>' : "")).join("");
     return `
       <section class="pagehead">
-        <nav class="crumbs">${trail}</nav>
+        <nav class="crumbs" aria-label="Breadcrumb">${trail}</nav>
         <h1>${esc(title)}</h1>
         ${subtitle ? `<p>${esc(subtitle)}</p>` : ""}
       </section>`;
@@ -409,6 +410,9 @@
       if (window.claude && typeof window.claude.use === "function") {
         try { const s = await window.claude.use("sample"); if (s) return { kind: "sample", sample: s }; } catch {}
       }
+      // A plain static server (python -m http.server, the preview) has no api/ folder: skip the probe there.
+      const staticLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port !== "3000";
+      if (staticLocal || location.protocol === "file:") return null;
       try {
         const r = await fetch("api/tutor", { method: "GET" });
         if (r.ok && (await r.json()).ok) return { kind: "api" };
@@ -558,7 +562,7 @@
     let saved = opts.persist === false || opts.retry ? null : progress.get(qid);
     if (saved && (free ? saved.answer == null : saved.selected == null)) saved = null;   // answered in the other format
     box.innerHTML = `
-      <h1 class="q-title">${esc(opts.title)}</h1>
+      <h${opts.hLevel || 1} class="q-title">${esc(opts.title)}</h${opts.hLevel || 1}>
       <p class="q-source">${esc(source)}${isFree(q) ? ' <span class="q-badge">Free response</span>' : ""}</p>
       ${mcMode && !free ? `<p class="mc-note">${ICONS.shield}<span><strong>Multiple choice practice.</strong> Ivy Tech exams are usually free response, so practice typing your answers too before the exam. <button type="button" class="linkish mc-off">Switch to free response</button></span></p>` : ""}
       <div class="q-prompt">${q.prompt}</div>
@@ -606,14 +610,14 @@
         head = `
           <div class="tutor-head bad">
             <img class="tutor-avatar" src="${CAMPUS.head}" width="160" height="160" alt="" />
-            <h3>Not quite. Let’s fix it.</h3>
+            <h${(opts.hLevel || 1) + 1}>Not quite. Let’s fix it.</h${(opts.hLevel || 1) + 1}>
             <p>${why ? `<strong>${label}</strong> ${why}` : free ? "Go through the steps below and find the first one where your work is different." : "Watch the explanation, then compare it with how you solved it."}</p>
           </div>`;
       } else if (kind === "right") {
         head = `
           <div class="tutor-head good">
             <img class="tutor-avatar" src="${CAMPUS.head}" width="160" height="160" alt="" />
-            <h3>Correct!</h3>
+            <h${(opts.hLevel || 1) + 1}>Correct!</h${(opts.hLevel || 1) + 1}>
             <p>${free && hintsUsed ? `You used ${hintsUsed} hint${hintsUsed > 1 ? "s" : ""}. Try the next one in this topic without hints.` : "Check that your method matches, so you can do it again on the exam."}</p>
           </div>`;
       }
@@ -633,6 +637,12 @@
       wireAsk(tutor, { ref, course, q, selected: kind === "peek" ? null : selected });
       const nb = tutor.querySelector(".next-q");
       if (nb) nb.addEventListener("click", opts.onNext);
+      // MathJax can't measure math inside a closed <details>, so typeset it when it opens.
+      const wr = tutor.querySelector("details.written");
+      if (wr && !wr.open) {
+        wr.classList.add("mathjax_ignore");
+        wr.addEventListener("toggle", () => { if (wr.open && wr.classList.contains("mathjax_ignore")) { wr.classList.remove("mathjax_ignore"); renderMath(wr); } });
+      }
       renderMath(tutor);
       wirePlayer(tutor, kind === "wrong" && settings.get("autoplay") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
       reveal.hidden = true;
@@ -685,6 +695,7 @@
       if (cl) cl.innerHTML = `${ICONS.people} ${crowdText} <span class="muted">${crowd.total} answers · sample numbers</span>`;
       submit.disabled = true;
       submit.textContent = ok ? "Correct" : "Incorrect";
+      submit.hidden = true;   // the result box below says it; a green "Incorrect" button only confused
       showTutor(ok ? "right" : "wrong", selected);
       if (fresh && !ok) tutor.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -711,6 +722,7 @@
         picked = inp.value.trim().slice(0, 120); submit.disabled = !picked;
         clearTimeout(prevTimer);
         prevTimer = setTimeout(() => {
+          if (!prev.isConnected) return;   // MathLive replaced the preview; nothing to typeset
           const tex = picked ? mathToTex(picked) : "";
           prev.hidden = !tex;
           if (tex) { prevMath.textContent = `$${tex}$`; renderMath(prevMath); }
@@ -756,24 +768,18 @@
     const demoExam = demoCourse && demoCourse.exams.find((e) => e.id === DEMO.examId);
     const demoQ = demoExam && demoExam.questions[DEMO.index];
 
-    const cmp = [
-      ["You get a question wrong", "You check an answer key, if there is one", "A step-by-step explanation starts right away"],
-      ["Why you got it wrong", "You figure it out alone", "It names the mistake behind the answer you gave"],
-      ["What to study next", "You guess", "It lists your weak topics and gives you more questions on them"],
-      ["Who explains it", "Nobody", "Ivy Tech students who already passed the class"],
-      ["Where the questions come from", "Whoever shared the file", "Only exams that instructors approve"],
-    ];
 
     app.innerHTML = `
       <section class="hero hero-live">
         <div class="hero-text">
           <h1>Not an exam bank. A tutor that uses exams as practice.</h1>
-          <p>Every question has a step-by-step explanation from Ivy Tech students who already passed the class. Miss one and the explanation plays right away, then you practice that topic until it clicks.</p>
+          <p>Every question comes with a step-by-step explanation from Ivy Tech students who already passed the class. Miss one and the explanation starts right away, then you practice that topic until you get it right.</p>
           <div class="cta">
             <a class="btn dark" href="#courses">Browse courses</a>
             <a class="btn ghost" href="#instructors">For instructors</a>
           </div>
           <p class="hero-note">Free for Ivy Tech students. No account needed.</p>
+          <p class="hero-note demo-note">This is a demo. The questions are samples until instructors approve real exams.</p>
         </div>
         ${demoQ ? `
         <div class="demo-wrap">
@@ -790,15 +796,9 @@
         </div>` : HERO_ART}
       </section>
 
-      ${(() => {
-        const S = siteStats();
-        const items = [[ICONS.question, S.questions, "Questions"], [ICONS.check, fmtBig(S.subs), "Answers submitted"], [ICONS.hourglass, fmtBig(S.hours), "Hours studied"], [ICONS.book, DATA.courses.length, "Courses"]];
-        return `<a class="statband" href="#stats" aria-label="See all stats">${items.map(([i, n, l]) => `<div class="stat">${i}<strong>${n}</strong><span>${l}</span></div>`).join("")}</a>`;
-      })()}
-
       <section class="wrap how-wrap">
         <h2 class="section-h">How it works</h2>
-        <p class="section-sub">Three steps, and the third one is what a PDF can’t do.</p>
+        <p class="section-sub">Practice, see why you missed it, then practice that topic again.</p>
         <ol class="how-line">
           <li>
             <span class="how-num">1</span>
@@ -806,7 +806,7 @@
               <div class="hv-q"><span class="hv-tag">MATH 136 · Exam 3</span><span class="hv-text">Find f′(2) if f(x) = x³ − 4x</span><span class="hv-input">8<i></i></span></div>
             </div>
             <h3>Practice real exam questions</h3>
-            <p>From past exams your instructors approved, by course and by topic.</p>
+            <p>From past exams that instructors approve, by course and by topic.</p>
           </li>
           <li>
             <span class="how-num">2</span>
@@ -829,34 +829,31 @@
             <p>Ivy Exams sends you to more questions on that topic and tracks what’s left to review.</p>
           </li>
         </ol>
-        <div class="how-cta"><a class="btn brand-btn" href="#courses">Start practicing</a><a class="btn ghost" href="#try">Try a question first</a><span>Free for every Ivy Tech student. No sign-in.</span></div>
+        <div class="how-cta"><a class="btn brand-btn" href="#courses">Start practicing</a><a class="btn ghost" href="#try">Try a question first</a></div>
       </section>
 
-      <section class="wrap">
-        <h2 class="section-h">Why not just study a past exam PDF?</h2>
-        <p class="section-sub">A PDF tells you what was on the test. Ivy Exams teaches you how to solve it.</p>
-        <div class="compare" role="table">
-          <div class="cmp-row cmp-headrow" role="row"><span role="columnheader"></span><span role="columnheader">Past exam PDF</span><span role="columnheader" class="us">Ivy Exams</span></div>
-          ${cmp.map(([k, a, b]) => `<div class="cmp-row" role="row"><span role="rowheader">${k}</span><span class="them">${ICONS.x}${a}</span><span class="us">${ICONS.check}${b}</span></div>`).join("")}
-        </div>
+      <section class="wrap why-pdf">
+        <h2 class="section-h left">Why not just study a past exam PDF?</h2>
+        <p>A PDF shows you what was on the test, and maybe an answer key. When you get a question wrong here, you see the step where most students slip, and the explanation picks up from your answer.</p>
+        <p>Then Ivy Exams gives you more questions on that topic and keeps a list of what you still need to review. Only exams that an instructor approves for practice are published.</p>
       </section>
 
       <section class="wrap team-wrap">
         <img class="team-mascot" src="${HERO_IMAGE}" width="723" height="900" loading="lazy" alt="${esc(CAMPUS.alt)}" />
         <div>
-          <h2 class="section-h left">Behind every explanation, a team</h2>
+          <h2 class="section-h left">Who writes the explanations</h2>
           <p class="section-sub left">Ivy Exams is run by Ivy Tech students. Each course has its own team.</p>
           <ul class="team-list">
-            <li>${ICONS.video}<div><h3>Explainers</h3><p>Students who already passed the course record a short video for every question, worked out step by step.</p></div></li>
-            <li>${ICONS.shield}<div><h3>Reviewers</h3><p>A second team member checks each explanation before it goes live.</p></div></li>
-            <li>${ICONS.people}<div><h3>Instructors</h3><p>Only exams that instructors approve are published, and they can ask for changes at any time.</p></div></li>
+            <li>${ICONS.video}<div><h3>Explainers</h3><p>Students who already passed the course will record a short video for each question. Until then, you get the written steps.</p></div></li>
+            <li>${ICONS.shield}<div><h3>Reviewers</h3><p>A second team member will check each explanation before it is published.</p></div></li>
+            <li>${ICONS.people}<div><h3>Instructors</h3><p>We only publish exams that instructors approve, and they can ask for changes at any time.</p></div></li>
           </ul>
           <a class="btn ghost" href="#about">Join the content team</a>
         </div>
       </section>
 
       <section class="wrap camp-strip">
-        <div><h2 class="section-h left">Starting at Lafayette. Every campus next.</h2>
+        <div><h2 class="section-h left">Lafayette is first. Other campuses will follow.</h2>
           <p class="section-sub left">Each Ivy Tech campus gets its own student team and its own mascot.</p></div>
         <div class="camp-chips">
           <a class="pill solid" href="#campuses">Lafayette · Live</a>
@@ -869,7 +866,7 @@
         <div class="promo">
           <div class="promo-badge">${ICONS.shield}</div>
           <div>
-            <h2>For instructors: tutoring, not answer sharing</h2>
+            <h2>For instructors</h2>
             <ul class="ticks">
               <li>${ICONS.check}Only exams you approve, never exams still in use this term</li>
               <li>${ICONS.check}Explanations teach the method, not just the answer</li>
@@ -897,7 +894,7 @@
         hint.textContent = HINTS[kind];
         mountQuestion(box, {
           q, qid: "demo", ref: `${d.courseId}/${d.examId}/${d.index}`, source: `${c.code}, ${e.term} ${e.name}`, course: c,
-          title: "Sample question", persist: false,
+          title: "Sample question", hLevel: 2, persist: false,
         });
       };
       document.querySelectorAll(".demo-tab").forEach((t) => t.addEventListener("click", () => {
@@ -982,8 +979,8 @@
   function courseView(course, mode) {
     const answered = progress.all();
     const head = pageHead(
-      [{ label: "Home", href: "#home" }, { label: "Courses", href: "#courses" }, { label: compact(course.code), href: `#exams-${course.id}` }, { label: mode === "exams" ? "Exams" : "Topics" }],
-      compact(course.code), course.name);
+      [{ label: "Home", href: "#home" }, { label: "Courses", href: "#courses" }, { label: course.code, href: `#exams-${course.id}` }, { label: mode === "exams" ? "Exams" : "Topics" }],
+      course.code, course.name);
     const tabs = `
       <div class="tabs">
         <a class="${mode === "exams" ? "on" : ""}" href="#exams-${course.id}">Study by exam</a>
@@ -1156,9 +1153,9 @@
       ["Ready for class on Monday", "A weekly brief with what to reteach, the wrong answer behind it, and a question ready to show on the projector."],
     ];
     app.innerHTML = `
-      ${pageHead([{ label: "Home", href: "#home" }, { label: "For instructors" }], "For instructors", "Tutoring, not answer sharing.")}
+      ${pageHead([{ label: "Home", href: "#home" }, { label: "For instructors" }], "For instructors", "How Ivy Exams works with instructors.")}
       <section class="wrap narrow prose">
-        <p class="lead">Ivy Exams is a free study tool run by Ivy Tech students. It uses past exams the way a tutor would: as practice. When a student misses a question, a step-by-step explanation recorded by a student who already passed the course shows them how to solve it, and then they practice that topic until it clicks.</p>
+        <p class="lead">Ivy Exams is a free study tool run by Ivy Tech students. It uses past exams the way a tutor would: as practice. When a student misses a question, a step-by-step explanation recorded by a student who already passed the course shows them how to solve it, and then they practice that topic until they can solve it alone.</p>
 
         <h2 class="section-h left">Our commitments to instructors</h2>
         <div class="commit">
@@ -1285,7 +1282,7 @@
         <section class="dash-card">
           <h2>Answers submitted per day</h2>
           <p class="muted">The last 12 months. The spikes are the days before exams and finals.</p>
-          <div class="chart-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of answers submitted per day over the last year, peaking before exam weeks">
+          <div class="chart-wrap" tabindex="0" role="region" aria-label="Answers per day chart, scrolls sideways"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of answers submitted per day over the last year, peaking before exam weeks">
             ${grid}${months}<path d="${area}" class="area"/><path d="${line}" class="ln"/></svg></div>
         </section>
         <section class="dash-card">
@@ -1305,7 +1302,7 @@
         return (va > vb ? 1 : va < vb ? -1 : 0) * dir;
       });
       tbody.innerHTML = rows.map((x) => `<tr><td><a href="#exams-${x.c.id}">${esc(x.c.code)}</a> <span class="muted">${esc(x.c.name)}</span></td><td class="c1">${pctTxt(x.acc)}</td><td class="c2">${fmtBig(x.subs)}</td><td class="c3">${fmtBig(x.hours)} Hrs</td></tr>`).join("");
-      app.querySelectorAll(".ctable th button").forEach((b) => b.setAttribute("aria-sort", b.dataset.k === key ? (dir > 0 ? "ascending" : "descending") : "none"));
+      app.querySelectorAll(".ctable th button").forEach((b) => b.closest("th").setAttribute("aria-sort", b.dataset.k === key ? (dir > 0 ? "ascending" : "descending") : "none"));
     };
     app.querySelectorAll(".ctable th button").forEach((b) => b.addEventListener("click", () => {
       if (key === b.dataset.k) dir = -dir; else { key = b.dataset.k; dir = key === "name" ? 1 : -1; }
@@ -1410,10 +1407,10 @@
     back.className = "modal-back";
     back.innerHTML = `
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="set-title">
-        <header class="modal-head">
+        <div class="modal-head">
           <div><h2 id="set-title">Settings</h2><p>Each preview shows what a setting does. Changes save automatically on this device.</p></div>
           <button class="modal-x" aria-label="Close settings">${ICONS.x}</button>
-        </header>
+        </div>
         <div class="modal-body">
           <nav class="set-nav" role="tablist" aria-label="Settings sections">
             ${Object.entries(PANES).map(([k, [t]], i) => `<button role="tab" data-pane="${k}" aria-selected="${i === 0}">${ICON_SET[k]}<span>${t}</span></button>`).join("")}
@@ -1807,7 +1804,7 @@
       week: () => `
         <div class="brief-head">
           <div><h2>${hello ? `Hi ${esc(hello)}, here` : "Here"}’s your week in ${esc(course.code)}</h2>
-            <p class="muted">A 2-minute read. ${instStore.get("digest", true) ? "It also arrives in your Ivy Tech email every Monday at 7 AM." : ""}</p></div>
+            <p class="muted">A 2-minute read. ${instStore.get("digest", true) ? "On the live site, this page would also arrive by email every Monday at 7 AM." : ""}</p></div>
           ${S.next ? `<div class="countdown"><strong>${daysTo}</strong><span>days to ${esc(S.next.name)}<br><small>${fmtDate(S.next.date)}</small></span></div>` : ""}
         </div>
         <div class="ikpis">
@@ -1823,7 +1820,7 @@
           <div class="reteach">
             ${reteach.map((t, i) => { const q = questionFor(t.topic); const sp = q ? answerSpread(q.q).rows.filter((x) => !x.ok && x.why).sort((a, b) => b.v - a.v)[0] : null; return `
               <article class="rt">
-                <div class="rt-top"><span class="rt-n">${i + 1}</span><h3>${esc(t.topic)}</h3>${statusChip(t.status)}<span class="rt-acc">${pct(t.acc)} correct</span>${sparkline(t.weeks, 90, 26)}</div>
+                <div class="rt-top"><span class="rt-n">${i + 1}</span><h3>${esc(t.topic)}</h3>${i === 0 ? statusChip(t.status) : ""}<span class="rt-acc">${pct(t.acc)} correct</span>${sparkline(t.weeks, 90, 26)}</div>
                 ${sp ? `<p class="rt-wrong"><span>Most common wrong answer:</span> <strong>${sp.label}</strong> <span class="muted">(${pctTxt(sp.v)} of students)</span></p><p class="w-why">${sp.why}</p>` : ""}
                 ${topicActions(t)}
               </article>`; }).join("") || `<p>No topic is below 75% this week. Nice work.</p>`}
@@ -2032,7 +2029,7 @@
             ${S.exams.map((e, i) => `<label><input class="free-input" data-i="${i}" data-f="name" value="${esc(e.name)}" aria-label="Exam name"/><input class="free-input" type="date" data-i="${i}" data-f="date" value="${new Date(e.date).toISOString().slice(0, 10)}" aria-label="${esc(e.name)} date"/></label>`).join("")}
             <button class="btn dark" type="submit">Save dates</button>
           </form>
-          <label class="set-row"><span><strong>Monday email</strong><span>Get the This Week page in your Ivy Tech inbox every Monday at 7 AM.</span></span>
+          <label class="set-row"><span><strong>Monday email</strong><span>On the live site, the This Week page would arrive in your Ivy Tech inbox every Monday at 7 AM.</span></span>
             <span class="switch"><input type="checkbox" id="digest" ${instStore.get("digest", true) ? "checked" : ""}/><span class="track"></span></span></label>
           <label class="set-row"><span><strong>Hide my course the day of an exam</strong><span>Ivy Exams pauses your course during exam hours, so no one practices from a phone in the testing room.</span></span>
             <span class="switch"><input type="checkbox" id="exam-lock" ${instStore.get("lock-" + course.id, true) ? "checked" : ""}/><span class="track"></span></span></label>
