@@ -21,12 +21,16 @@
 //   check:  "equivalent" (default): any equivalent form counts, e.g. (x+1)^2 for x^2+2x+1
 //           "exact":   only the same simplified form counts ("simplify this" questions)
 //           "numeric": a number within `tol` (absolute; default 1% of the answer)
-//           "set":     an unordered list, e.g. "x=2, x=-3" or "{2,-3}"
+//           "set":     an unordered list, e.g. "x=2, x=-3", "{2,-3}" or "\\pm 3"
+//           "antiderivative": same function up to a constant, and the student must add one (+C)
+//           "interval": inequalities or interval notation, e.g. "x<1 \\text{ or } x>3", "[2,\\infty)"
 //   tol:    tolerance for "numeric" (and for the elements of a "set")
 //   vars:   extra variable names to sample, e.g. ["t"] (found automatically otherwise)
+//   angleUnits: "either" to read 90^\\circ as \\frac{\\pi}{2} (by default the degree sign is ignored)
+// Examples and every rule are in the comment at the top of js/answer-check.js.
 // Without `latex`, the key comes from `answer`. With no `check` (or "equivalent"), an answer the old
-// grader accepted (DNE, units, `accept`, `tolerance`) still counts; "exact", "numeric" and "set" are
-// decided by the engine alone.
+// grader accepted (DNE, units, `accept`, `tolerance`) still counts; every other check is decided by
+// the checker alone. Each attempt saves its `reason` in progress so wrong grades can be audited.
 
 
 const MATH136_FR = {

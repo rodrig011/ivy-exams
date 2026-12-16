@@ -48,23 +48,61 @@
       ["|x|", { latex: "x" }, false],
       ["\\frac{x^2-1}{x-1}", { latex: "x+1" }, true],
       ["\\frac{\\sqrt{2}}{2}", { latex: "0.70710678", check: "numeric", tol: 1e-6 }, true],
+      // 27-44: calculus and edge cases
+      ["\\frac{x^3}{3}+C", { latex: "\\frac{x^3}{3}+C" }, true],
+      ["\\frac{x^3}{3}+K", { latex: "\\frac{x^3}{3}+C" }, true],
+      ["\\frac{x^3}{3}", { latex: "\\frac{x^3}{3}+C", check: "antiderivative" }, false, "missing-constant"],
+      ["\\frac{x^3}{3}+5", { latex: "\\frac{x^3}{3}+C", check: "antiderivative" }, false, "missing-constant"],
+      ["\\frac{x^3}{3}+C", { latex: "\\frac{x^3}{3}", check: "antiderivative" }, true],
+      ["0.333", { latex: "\\frac{1}{3}" }, false, "rounded-decimal"],
+      ["0.333", { latex: "\\frac{1}{3}", check: "numeric", tol: 0.01 }, true],
+      ["\\sin x", { latex: "\\sin(x)" }, true],
+      ["e^x", { latex: "\\exp(x)" }, true],
+      ["2x", { latex: "2\\cdot x" }, true],
+      ["\\frac{\\pi}{2}", { latex: "1.5708", check: "numeric", tol: 0.0001 }, true],
+      ["\\pm 3", { latex: "\\{-3, 3\\}", check: "set" }, true],
+      ["x\\ge 2", { latex: "[2,\\infty)", check: "interval" }, true],
+      ["x>2", { latex: "[2,\\infty)", check: "interval" }, false, "interval-mismatch"],
+      ["(-\\infty,1)\\cup(3,\\infty)", { latex: "x<1 \\text{ or } x>3", check: "interval" }, true],
+      ["90^\\circ", { latex: "\\frac{\\pi}{2}" }, false],
+      ["90^\\circ", { latex: "\\frac{\\pi}{2}", angleUnits: "either" }, true],
+      ["\\frac{x^2-1}{x-1}", { latex: "x+1", check: "exact" }, false],
+      ["1.5\\times10^{3}", { latex: "1500" }, true],
+      // extra edge cases (e1...)
+      ["-1<x\\le 3", { latex: "(-1,3]", check: "interval" }, true],
+      ["x\\ne 0", { latex: "(-\\infty,0)\\cup(0,\\infty)", check: "interval" }, true],
+      ["\\mathbb{R}", { latex: "(-\\infty,\\infty)", check: "interval" }, true],
+      ["x>-2 \\text{ and } x<5", { latex: "(-2,5)", check: "interval" }, true],
+      ["[2,\\infty)", { latex: "x\\ge 2", check: "interval" }, true],
+      ["\\frac{", { latex: "x\\ge 2", check: "interval" }, false, "could-not-read"],
+      ["\\frac{(x+1)^2}{2}+C", { latex: "\\frac{x^2}{2}+x+C", check: "antiderivative" }, true],
+      ["\\frac{x^3}{3}+x+C", { latex: "\\frac{x^3}{3}+C", check: "antiderivative" }, false, "not-equivalent"],
+      ["\\frac{x^3}{3}+c", { latex: "\\frac{x^3}{3}+C", check: "antiderivative" }, true],
+      ["x+y", { latex: "x+y" }, true],
+      ["0.5", { latex: "\\frac{1}{2}" }, true],
+      ["3.14", { latex: "\\pi" }, false, "rounded-decimal"],
+      ["0.5", { latex: "\\frac{1}{3}" }, false, "not-equivalent"],
+      ["90^\\circ", { latex: "90" }, true],
+      ["x=\\pm 3", { latex: "\\{-3, 3\\}", check: "set" }, true],
     ];
 
     const params = new URLSearchParams(location.search);
     const ok = await loadEngine(params.get("ce") || CE_URL);
     const rows = document.getElementById("rows");
     let pass = 0;
+    // 1-41 as listed, 42a/42b (default / angleUnits "either"), 43-44, then extra edge cases e1...
+    const label = (i) => (i < 41 ? String(i + 1) : i === 41 ? "42a" : i === 42 ? "42b" : i < 45 ? String(i) : "e" + (i - 44));
     const results = CASES.map(([s, key, want, wantReason], i) => {
       let got, threw = null;
       try { got = checkAnswer(s, key); } catch (e) { threw = String(e); got = { correct: null, reason: "THREW" }; }
       const good = !threw && got.correct === want && (!wantReason || got.reason === wantReason);
       if (good) pass++;
       const tr = document.createElement("tr");
-      [i + 1, s, key.latex, [key.check || "equivalent", key.tol != null ? `tol ${key.tol}` : ""].join(" ").trim(),
+      [label(i), s, key.latex, [key.check || "equivalent", key.tol != null ? `tol ${key.tol}` : "", key.angleUnits ? `angleUnits ${key.angleUnits}` : ""].join(" ").trim(),
         want + (wantReason ? ` (${wantReason})` : ""), `${got.correct} (${got.reason})`, good ? "PASS" : "FAIL"]
         .forEach((v, j) => { const td = document.createElement("td"); td.textContent = v; if (j === 6) td.className = good ? "pass" : "fail"; tr.appendChild(td); });
       rows.appendChild(tr);
-      return { i: i + 1, student: s, key, want, got, pass: good };
+      return { i: label(i), student: s, key, want, got, pass: good };
     });
     document.getElementById("summary").textContent =
       `${ok ? `Compute Engine ${CE_VERSION} loaded` : "Compute Engine did NOT load (string fallback)"}. ${pass} of ${CASES.length} passed.`;

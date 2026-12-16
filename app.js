@@ -305,37 +305,39 @@
   }
 
   // Symbolic grading: js/answer-check.js with the Compute Engine, loaded the first time a
-  // free-response question shows. If it can't load, grading stays on IVY_TUTOR.grade.
+  // free-response question shows. If the engine can't load, grading stays on IVY_TUTOR.grade
+  // (interval questions still use the checker, which parses those itself).
   let answerCheck = null;
   function loadAnswerCheck() {
     if (!answerCheck) answerCheck = import("./js/answer-check.js")
-      .then((m) => m.loadEngine().then((ok) => (ok ? m : null)))
-      .catch(() => null)
-      .then((m) => { if (!m) answerCheck = null; return m; });   // try again on the next question
+      .then((m) => m.loadEngine().then((ok) => { if (!ok) answerCheck = null; return m; }))   // retry the engine next time
+      .catch(() => { answerCheck = null; return null; });
     return answerCheck;
   }
   // The key for the checker: q.latex (+ q.check, q.tol, q.vars) when the question has one, otherwise
   // built from the old fields. Ordered points and word answers (DNE) stay with the old grader.
   function answerKey(q) {
-    if (q.latex) return { latex: q.latex, check: q.check, tol: q.tol, vars: q.vars };
+    if (q.latex) return { latex: q.latex, check: q.check, tol: q.tol, vars: q.vars, angleUnits: q.angleUnits };
     if (q.ordered) return null;
     if (typeof q.answer === "number") return { latex: String(q.answer), check: q.check };
     if (Array.isArray(q.answer) && q.answer.every((a) => typeof a === "number")) return { latex: `\\{${q.answer.join(",")}\\}`, check: "set" };
     if (q.expr && typeof q.answer === "string") return { latex: mathToTex(q.answer), check: q.check };
     return null;
   }
-  // -> { correct, unreadable }. A question with check "exact", "numeric" or "set" is decided by the
-  // engine alone; otherwise ("equivalent", or no check) either grader saying correct is enough, so
-  // nothing the old grader accepted (DNE, units, accept lists) starts failing.
+  // -> { correct, reason, unreadable }. A question with any check but "equivalent" (exact, numeric,
+  // set, antiderivative, interval) is decided by the checker alone; otherwise either grader saying
+  // correct is enough, so nothing the old grader accepted (DNE, units, accept lists) starts failing.
+  // `reason` is saved with the attempt so wrong grades can be audited.
   function gradeFree(q, raw, latex, mod) {
     const T = window.IVY_TUTOR;
     const old = T.grade(q, raw);
     const key = mod && answerKey(q);
-    if (!key) return { correct: old };
+    if (!key || !(mod.engineReady() || key.check === "interval")) return { correct: old, reason: "old-grader" };
     const r = mod.checkAnswer(latex || mathToTex(raw), key);
     const strict = !!q.check && q.check !== "equivalent";
-    if (r.reason === "could-not-read" && (strict || !old)) return { correct: false, unreadable: true };
-    return { correct: strict ? r.correct : old || r.correct, reason: r.reason };
+    if (r.reason === "could-not-read" && (strict || !old)) return { correct: false, reason: r.reason, unreadable: true };
+    if (strict || r.correct || !old) return r;
+    return { correct: true, reason: "old-grader" };
   }
 
   const isFree = (q) => q.type === "free";
@@ -744,17 +746,19 @@
     let grading = false;
     const record = async () => {
       if (grading) return;
-      let ok;
+      let ok, reason = null;
       if (free) {
         grading = true; submit.disabled = true;
         // Usually loaded by now; don't keep the student waiting on a slow network.
         const mod = await Promise.race([loadAnswerCheck(), new Promise((r) => setTimeout(() => r(null), 3000))]);
         const g = gradeFree(q, picked, box.querySelector(".free-input").dataset.latex, mod);
         grading = false;
-        if (g.unreadable) { showUnreadable(); submit.disabled = false; return; }
-        ok = g.correct;
+        if (g.unreadable) { showNote(mod.messageFor(g.reason)); submit.disabled = false; return; }
+        ok = g.correct; reason = g.reason;
+        if (!ok && mod) showNote(mod.messageFor(reason));   // "Don't forget + C.", "Give the exact value."
       } else ok = picked === q.answer;
-      if (opts.persist !== false) progress.set(qid, free ? { answer: picked, correct: ok, hints: hintsUsed } : { selected: picked, correct: ok });
+      // `reason` is optional: saves from before it existed still load.
+      if (opts.persist !== false) progress.set(qid, free ? { answer: picked, correct: ok, hints: hintsUsed, ...(reason ? { reason } : {}) } : { selected: picked, correct: ok });
       mark(picked, true, ok);
       if (opts.onAnswered) opts.onAnswered();
     };
@@ -765,7 +769,7 @@
       let prevTimer = null;
       const onType = () => {
         picked = inp.value.trim().slice(0, 120); submit.disabled = !picked;
-        const um = box.querySelector(".free-unread"); if (um) um.remove();
+        const um = box.querySelector(".free-note"); if (um && !inp.disabled) um.remove();
         clearTimeout(prevTimer);
         prevTimer = setTimeout(() => {
           if (!prev.isConnected) return;   // MathLive replaced the preview; nothing to typeset
@@ -802,11 +806,14 @@
         })
       );
     }
-    function showUnreadable() {
-      let um = box.querySelector(".free-unread");
-      if (!um) { um = document.createElement("p"); um.className = "free-tip free-unread"; um.setAttribute("role", "alert"); box.querySelector(".free-tip").before(um); }
-      um.textContent = "We couldn't read that, check your input.";
+    // A short line under the answer box; the wording comes from REASON_MESSAGES in js/answer-check.js.
+    function showNote(text) {
+      if (!text) return;
+      let um = box.querySelector(".free-note");
+      if (!um) { um = document.createElement("p"); um.className = "free-tip free-note"; um.setAttribute("role", "alert"); box.querySelector(".free-tip").before(um); }
+      um.textContent = text;
     }
+    if (free && saved && !saved.correct && saved.reason) loadAnswerCheck().then((m) => m && showNote(m.messageFor(saved.reason)));
     submit.addEventListener("click", () => { if (picked !== null && picked !== "") record(); });
     reveal.addEventListener("click", () => showTutor("peek"));
     box._submit = () => { if (!submit.disabled) submit.click(); };
