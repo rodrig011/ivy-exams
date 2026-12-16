@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>answer-check tests</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 2rem; }
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid #ccc; padding: 4px 8px; text-align: left; font-family: ui-monospace, monospace; }
+    .pass { color: #0a6b2d; } .fail { color: #b00020; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>answer-check tests</h1>
+  <p id="summary">Loading the Compute Engine…</p>
+  <table><thead><tr><th>#</th><th>student</th><th>key</th><th>check</th><th>expected</th><th>got</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <script type="module">
+    // Open from the site root, e.g. http://localhost:8000/tests/answer-check.test.html
+    // ?ce=<url> loads the engine from another URL (for example a local npm copy).
+    import { checkAnswer, loadEngine, CE_URL, CE_VERSION } from "../js/answer-check.js";
+
+    // [student, key, expected correct, expected reason (optional)]
+    const CASES = [
+      ["1/2", { latex: "0.5" }, true],
+      ["\\frac{1}{2}", { latex: "0.5" }, true],
+      ["\\frac{2}{4}", { latex: "0.5" }, true],
+      ["\\frac{2}{4}", { latex: "\\frac{1}{2}" }, true],
+      ["(x+1)^2", { latex: "x^2+2x+1" }, true],
+      ["(x+1)^2", { latex: "x^2+2x+1", check: "exact" }, false, "not-exact"],
+      ["x^2+2x+1", { latex: "x^2+2x+1", check: "exact" }, true],
+      ["\\sin^2x+\\cos^2x", { latex: "1" }, true],
+      ["2x+3", { latex: "2x+4" }, false],
+      ["\\sqrt{8}", { latex: "2\\sqrt{2}" }, true],
+      ["x=2, x=-3", { latex: "\\{-3, 2\\}", check: "set" }, true],
+      ["\\{-3, 2\\}", { latex: "x=2, x=-3", check: "set" }, true],
+      ["x=2, x=3", { latex: "\\{-3, 2\\}", check: "set" }, false],
+      ["9.81", { latex: "9.8", check: "numeric", tol: 0.01 }, true],
+      ["9.82", { latex: "9.8", check: "numeric", tol: 0.01 }, false],
+      ["\\frac{", { latex: "1" }, false, "could-not-read"],
+      ["", { latex: "1" }, false, "could-not-read"],
+      // extras: equations, domains, the site's own expression answers
+      ["2y=4x+2", { latex: "y=2x+1" }, true, "equation-multiple"],
+      ["y=2x+2", { latex: "y=2x+1" }, false],
+      ["y=-3x+4", { latex: "-3x+4" }, true],
+      ["f'(x)=12x^2-2", { latex: "12x^2-2" }, true],
+      ["e^x(x^2+2x)", { latex: "x^2e^x+2xe^x" }, true],
+      ["2\\ln(x)+\\ln(y)", { latex: "\\ln(x^2y)" }, true],
+      ["|x|", { latex: "x" }, false],
+      ["\\frac{x^2-1}{x-1}", { latex: "x+1" }, true],
+      ["\\frac{\\sqrt{2}}{2}", { latex: "0.70710678", check: "numeric", tol: 1e-6 }, true],
+    ];
+
+    const params = new URLSearchParams(location.search);
+    const ok = await loadEngine(params.get("ce") || CE_URL);
+    const rows = document.getElementById("rows");
+    let pass = 0;
+    const results = CASES.map(([s, key, want, wantReason], i) => {
+      let got, threw = null;
+      try { got = checkAnswer(s, key); } catch (e) { threw = String(e); got = { correct: null, reason: "THREW" }; }
+      const good = !threw && got.correct === want && (!wantReason || got.reason === wantReason);
+      if (good) pass++;
+      const tr = document.createElement("tr");
+      [i + 1, s, key.latex, [key.check || "equivalent", key.tol != null ? `tol ${key.tol}` : ""].join(" ").trim(),
+        want + (wantReason ? ` (${wantReason})` : ""), `${got.correct} (${got.reason})`, good ? "PASS" : "FAIL"]
+        .forEach((v, j) => { const td = document.createElement("td"); td.textContent = v; if (j === 6) td.className = good ? "pass" : "fail"; tr.appendChild(td); });
+      rows.appendChild(tr);
+      return { i: i + 1, student: s, key, want, got, pass: good };
+    });
+    document.getElementById("summary").textContent =
+      `${ok ? `Compute Engine ${CE_VERSION} loaded` : "Compute Engine did NOT load (string fallback)"}. ${pass} of ${CASES.length} passed.`;
+    window.__results = { engine: ok, pass, total: CASES.length, results };
+  </script>
+</body>
+</html>

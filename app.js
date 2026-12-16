@@ -294,14 +294,48 @@
       inp.insertAdjacentElement("beforebegin", mf);
       inp.hidden = true;
       const pv = box.querySelector(".free-preview"); if (pv) { pv.remove(); }
-      mf.addEventListener("input", () => { inp.value = fromAscii(mf.getValue("ascii-math")); onType(); });
+      mf.addEventListener("input", () => { inp.value = fromAscii(mf.getValue("ascii-math")); inp.dataset.latex = mf.getValue("latex"); onType(); });
       mf.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); inp.form.requestSubmit(); } });
       box._mf = mf;
       box.querySelectorAll(".mk").forEach((b) => {
-        b.addEventListener("click", (ev) => { ev.stopImmediatePropagation(); if (mf.readOnly) return; mf.executeCommand(["insert", MATH_LATEX[b.dataset.k]]); mf.focus(); inp.value = fromAscii(mf.getValue("ascii-math")); onType(); }, true);
+        b.addEventListener("click", (ev) => { ev.stopImmediatePropagation(); if (mf.readOnly) return; mf.executeCommand(["insert", MATH_LATEX[b.dataset.k]]); mf.focus(); inp.value = fromAscii(mf.getValue("ascii-math")); inp.dataset.latex = mf.getValue("latex"); onType(); }, true);
       });
       box.querySelector(".free-tip").textContent = "Work it out on paper like on the exam, then enter only the final answer. Type / for a fraction, ^ for an exponent and sqrt for a root, or use the buttons.";
     });
+  }
+
+  // Symbolic grading: js/answer-check.js with the Compute Engine, loaded the first time a
+  // free-response question shows. If it can't load, grading stays on IVY_TUTOR.grade.
+  let answerCheck = null;
+  function loadAnswerCheck() {
+    if (!answerCheck) answerCheck = import("./js/answer-check.js")
+      .then((m) => m.loadEngine().then((ok) => (ok ? m : null)))
+      .catch(() => null)
+      .then((m) => { if (!m) answerCheck = null; return m; });   // try again on the next question
+    return answerCheck;
+  }
+  // The key for the checker: q.latex (+ q.check, q.tol, q.vars) when the question has one, otherwise
+  // built from the old fields. Ordered points and word answers (DNE) stay with the old grader.
+  function answerKey(q) {
+    if (q.latex) return { latex: q.latex, check: q.check, tol: q.tol, vars: q.vars };
+    if (q.ordered) return null;
+    if (typeof q.answer === "number") return { latex: String(q.answer), check: q.check };
+    if (Array.isArray(q.answer) && q.answer.every((a) => typeof a === "number")) return { latex: `\\{${q.answer.join(",")}\\}`, check: "set" };
+    if (q.expr && typeof q.answer === "string") return { latex: mathToTex(q.answer), check: q.check };
+    return null;
+  }
+  // -> { correct, unreadable }. A question with check "exact", "numeric" or "set" is decided by the
+  // engine alone; otherwise ("equivalent", or no check) either grader saying correct is enough, so
+  // nothing the old grader accepted (DNE, units, accept lists) starts failing.
+  function gradeFree(q, raw, latex, mod) {
+    const T = window.IVY_TUTOR;
+    const old = T.grade(q, raw);
+    const key = mod && answerKey(q);
+    if (!key) return { correct: old };
+    const r = mod.checkAnswer(latex || mathToTex(raw), key);
+    const strict = !!q.check && q.check !== "equivalent";
+    if (r.reason === "could-not-read" && (strict || !old)) return { correct: false, unreadable: true };
+    return { correct: strict ? r.correct : old || r.correct, reason: r.reason };
   }
 
   const isFree = (q) => q.type === "free";
@@ -649,10 +683,7 @@
     }
 
     const submit = box.querySelector(".submit");
-    const correctFor = (v) => (free ? T.grade(q, v) : v === q.answer);
-
-    function mark(selected, fresh) {
-      const ok = correctFor(selected);
+    function mark(selected, fresh, ok) {
       if (free) {
         const inp = box.querySelector(".free-input");
         inp.value = selected; inp.disabled = true;
@@ -700,7 +731,9 @@
       if (fresh && !ok) tutor.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
-    if (saved) mark(free ? saved.answer || "" : saved.selected, false);
+    // Saved answers keep the result they got (old saves without `correct` are graded again).
+    if (saved) mark(free ? saved.answer || "" : saved.selected, false,
+      typeof saved.correct === "boolean" ? saved.correct : free ? T.grade(q, saved.answer || "") : saved.selected === q.answer);
     const off = box.querySelector(".mc-off");
     if (off) off.addEventListener("click", () => {
       settings.set("format", "free");
@@ -708,9 +741,21 @@
       mountQuestion(box, opts);
     });
 
-    const record = () => {
-      if (opts.persist !== false) progress.set(qid, free ? { answer: picked, correct: correctFor(picked), hints: hintsUsed } : { selected: picked, correct: correctFor(picked) });
-      mark(picked, true);
+    let grading = false;
+    const record = async () => {
+      if (grading) return;
+      let ok;
+      if (free) {
+        grading = true; submit.disabled = true;
+        // Usually loaded by now; don't keep the student waiting on a slow network.
+        const mod = await Promise.race([loadAnswerCheck(), new Promise((r) => setTimeout(() => r(null), 3000))]);
+        const g = gradeFree(q, picked, box.querySelector(".free-input").dataset.latex, mod);
+        grading = false;
+        if (g.unreadable) { showUnreadable(); submit.disabled = false; return; }
+        ok = g.correct;
+      } else ok = picked === q.answer;
+      if (opts.persist !== false) progress.set(qid, free ? { answer: picked, correct: ok, hints: hintsUsed } : { selected: picked, correct: ok });
+      mark(picked, true, ok);
       if (opts.onAnswered) opts.onAnswered();
     };
 
@@ -720,6 +765,7 @@
       let prevTimer = null;
       const onType = () => {
         picked = inp.value.trim().slice(0, 120); submit.disabled = !picked;
+        const um = box.querySelector(".free-unread"); if (um) um.remove();
         clearTimeout(prevTimer);
         prevTimer = setTimeout(() => {
           if (!prev.isConnected) return;   // MathLive replaced the preview; nothing to typeset
@@ -728,8 +774,9 @@
           if (tex) { prevMath.textContent = `$${tex}$`; renderMath(prevMath); }
         }, 120);
       };
-      inp.addEventListener("input", onType);
+      inp.addEventListener("input", () => { delete inp.dataset.latex; onType(); });
       enhanceMathInput(box, inp, onType);
+      if (!saved) loadAnswerCheck();
       box.querySelectorAll(".mk").forEach((b) => {
         b.addEventListener("mousedown", (ev) => ev.preventDefault());
         b.addEventListener("click", () => { if (inp.disabled) return; insertMath(inp, b.dataset.k); onType(); });
@@ -754,6 +801,11 @@
           submit.disabled = false;
         })
       );
+    }
+    function showUnreadable() {
+      let um = box.querySelector(".free-unread");
+      if (!um) { um = document.createElement("p"); um.className = "free-tip free-unread"; um.setAttribute("role", "alert"); box.querySelector(".free-tip").before(um); }
+      um.textContent = "We couldn't read that, check your input.";
     }
     submit.addEventListener("click", () => { if (picked !== null && picked !== "") record(); });
     reveal.addEventListener("click", () => showTutor("peek"));

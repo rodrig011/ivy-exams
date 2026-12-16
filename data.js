@@ -14,6 +14,19 @@
 //   tolerance: how close a number must be (default 0.5% of the answer); unit / placeholder: shown by the box
 //   steps:     shown one at a time as hints, and in the step-by-step player
 //   mistakes:  { "<common wrong answer>": "why students get it" }
+//   expr:      true when the answer is an expression in x, y, ... (checked at sample points)
+//
+// Symbolic checking (js/answer-check.js, Compute Engine). Optional on a free-response question:
+//   latex:  the answer key in LaTeX, e.g. "x^2+2x+1", "\\{-3, 2\\}", "y=2x+1"
+//   check:  "equivalent" (default): any equivalent form counts, e.g. (x+1)^2 for x^2+2x+1
+//           "exact":   only the same simplified form counts ("simplify this" questions)
+//           "numeric": a number within `tol` (absolute; default 1% of the answer)
+//           "set":     an unordered list, e.g. "x=2, x=-3" or "{2,-3}"
+//   tol:    tolerance for "numeric" (and for the elements of a "set")
+//   vars:   extra variable names to sample, e.g. ["t"] (found automatically otherwise)
+// Without `latex`, the key comes from `answer`. With no `check` (or "equivalent"), an answer the old
+// grader accepted (DNE, units, `accept`, `tolerance`) still counts; "exact", "numeric" and "set" are
+// decided by the engine alone.
 
 
 const MATH136_FR = {

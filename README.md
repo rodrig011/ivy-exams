@@ -84,6 +84,7 @@ IvyLearn is Ivy Tech's Canvas. Plan: (1) today, add set links to modules as exte
 In use now:
 - **MathJax** (jsdelivr): renders the math.
 - **MathLive** (jsdelivr, open source): the math keyboard for typed answers. If it can't load, the plain box and the symbol bar still work.
+- **Compute Engine** (`@cortex-js/compute-engine`, pinned in `js/answer-check.js`, loaded from esm.run only when a free-response question shows): symbolic answer checking. If it can't load, grading falls back to the plain grader in `tutor-prompt.js`. Tests: open `tests/answer-check.test.html` from a local server at the site root.
 - **Vercel**: hosting and the `api/tutor` function.
 
 Planned, each needs an account and a key in Vercel's environment variables (never in the code):
