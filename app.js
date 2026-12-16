@@ -399,7 +399,7 @@
     return course.exams.reduce((n, e) => n + e.questions.filter((q) => q.topic === topic).length, 0);
   }
 
-  // ---------- Ask the Tutor (Claude) ----------
+  // ---------- Ask the tutor (Claude) ----------
   // Inside a Claude artifact it uses the page's "sample" capability; on the hosted site it calls
   // api/tutor (a Vercel function that keeps the API key on the server). With neither, it stays hidden.
   let tutorBackendP = null;
@@ -453,10 +453,10 @@
         ? ["Is there a faster way?", "Give me a harder one", "What would trick me on the exam?"]
         : ["Give me a hint", "What concept is this testing?", "Explain the first step"];
     return `
-      <section class="ask" hidden aria-label="Ask the Tutor">
+      <section class="ask" hidden aria-label="Ask the tutor">
         <div class="ask-head">
           <img class="tutor-avatar" src="${CAMPUS.head}" width="160" height="160" alt="" />
-          <div><h3>Ask the Tutor</h3><p class="muted">Still stuck? Ask about this question. The tutor guides you with hints, not just answers.</p></div>
+          <div><h3>Ask the tutor</h3><p class="muted">Still stuck? Ask about this question. The tutor guides you with hints, not just answers.</p></div>
         </div>
         <div class="ask-log" aria-live="polite"></div>
         <div class="ask-chips">${chips.map((c) => `<button type="button" class="chip">${esc(c)}</button>`).join("")}</div>
@@ -559,7 +559,7 @@
     if (saved && (free ? saved.answer == null : saved.selected == null)) saved = null;   // answered in the other format
     box.innerHTML = `
       <h1 class="q-title">${esc(opts.title)}</h1>
-      <p class="q-source">${esc(source)}${isFree(q) ? ' <span class="q-badge">Free Response</span>' : ""}</p>
+      <p class="q-source">${esc(source)}${isFree(q) ? ' <span class="q-badge">Free response</span>' : ""}</p>
       ${mcMode && !free ? `<p class="mc-note">${ICONS.shield}<span><strong>Multiple choice practice.</strong> Ivy Tech exams are usually free response, so practice typing your answers too before the exam. <button type="button" class="linkish mc-off">Switch to free response</button></span></p>` : ""}
       <div class="q-prompt">${q.prompt}</div>
       ${free ? `
@@ -585,8 +585,8 @@
       </div>`}
       <div class="actions">
         <button class="btn ghost reveal">${ICONS.play} Show ${free ? "Solution" : "Explanation"}</button>
-        ${free && hintSteps.length && settings.get("hints") ? `<button class="btn ghost hint-btn">${ICONS.question} Get a Hint</button>` : ""}
-        <button class="btn dark submit" disabled>${free ? "Check Answer" : "Submit"}</button>
+        ${free && hintSteps.length && settings.get("hints") ? `<button class="btn ghost hint-btn">${ICONS.question} Get a hint</button>` : ""}
+        <button class="btn dark submit" disabled>${free ? "Check answer" : "Submit"}</button>
       </div>
       <div class="tutor" hidden aria-live="polite"></div>`;
 
@@ -596,7 +596,7 @@
     const n = topicCount(course, q.topic);
     const topicLink = opts.inTopic || n < 2 ? "" :
       `<a class="btn brand-btn" href="#topic-${course.id}--${slug(q.topic)}">Practice ${esc(q.topic)} (${n} questions)</a>`;
-    const nextBtn = opts.onNext ? `<button class="btn ghost next-q">Next Question ${ICONS.right}</button>` : "";
+    const nextBtn = opts.onNext ? `<button class="btn ghost next-q">Next question ${ICONS.right}</button>` : "";
 
     function showTutor(kind, selected) {
       let head = "";
@@ -623,7 +623,7 @@
         ${tip ? `<p class="inst-tip">${ICONS.people}<span><strong>Tip from your instructor:</strong> ${esc(tip)}</span></p>` : ""}
         ${playerHTML(q, course)}
         <details class="written" ${kind === "peek" ? "open" : ""}>
-          <summary>Written Solution</summary>
+          <summary>Written solution</summary>
           <p>${answerLine(q)}</p>
           <div>${q.solution}</div>
         </details>
@@ -731,7 +731,7 @@
         li.innerHTML = `<span class="hint-tag">Hint ${hintsUsed + 1}</span> ${hintSteps[hintsUsed]}`;
         list.appendChild(li); list.hidden = false; hintsUsed++;
         renderMath(li);
-        hb.innerHTML = hintsUsed < hintSteps.length ? `${ICONS.question} Next Hint (${hintSteps.length - hintsUsed} left)` : "No More Hints";
+        hb.innerHTML = hintsUsed < hintSteps.length ? `${ICONS.question} Next hint (${hintSteps.length - hintsUsed} left)` : "No more hints";
         hb.disabled = hintsUsed >= hintSteps.length;
       });
     } else {
@@ -767,11 +767,11 @@
     app.innerHTML = `
       <section class="hero hero-live">
         <div class="hero-text">
-          <h1>Not an Exam Bank. A Tutor That Uses Exams as Practice.</h1>
+          <h1>Not an exam bank. A tutor that uses exams as practice.</h1>
           <p>Every question has a step-by-step explanation from Ivy Tech students who already passed the class. Miss one and the explanation plays right away, then you practice that topic until it clicks.</p>
           <div class="cta">
-            <a class="btn dark" href="#courses">Browse Courses</a>
-            <a class="btn ghost" href="#instructors">For Instructors</a>
+            <a class="btn dark" href="#courses">Browse courses</a>
+            <a class="btn ghost" href="#instructors">For instructors</a>
           </div>
           <p class="hero-note">Free for Ivy Tech students. No account needed.</p>
         </div>
@@ -785,19 +785,19 @@
             </div>
             <p class="demo-hint" id="demo-hint"></p>
             <div id="demo-q"></div>
-            <div class="demo-foot"><button class="btn ghost" id="demo-reset">Start Over</button></div>
+            <div class="demo-foot"><button class="btn ghost" id="demo-reset">Start over</button></div>
           </div>
         </div>` : HERO_ART}
       </section>
 
       ${(() => {
         const S = siteStats();
-        const items = [[ICONS.question, S.questions, "Questions"], [ICONS.check, fmtBig(S.subs), "Answers Submitted"], [ICONS.hourglass, fmtBig(S.hours), "Hours Studied"], [ICONS.book, DATA.courses.length, "Courses"]];
+        const items = [[ICONS.question, S.questions, "Questions"], [ICONS.check, fmtBig(S.subs), "Answers submitted"], [ICONS.hourglass, fmtBig(S.hours), "Hours studied"], [ICONS.book, DATA.courses.length, "Courses"]];
         return `<a class="statband" href="#stats" aria-label="See all stats">${items.map(([i, n, l]) => `<div class="stat">${i}<strong>${n}</strong><span>${l}</span></div>`).join("")}</a>`;
       })()}
 
       <section class="wrap how-wrap">
-        <h2 class="section-h">How It Works</h2>
+        <h2 class="section-h">How it works</h2>
         <p class="section-sub">Three steps, and the third one is what a PDF can’t do.</p>
         <ol class="how-line">
           <li>
@@ -805,7 +805,7 @@
             <div class="how-vis" aria-hidden="true">
               <div class="hv-q"><span class="hv-tag">MATH 136 · Exam 3</span><span class="hv-text">Find f′(2) if f(x) = x³ − 4x</span><span class="hv-input">8<i></i></span></div>
             </div>
-            <h3>Practice Real Exam Questions</h3>
+            <h3>Practice real exam questions</h3>
             <p>From past exams your instructors approved, by course and by topic.</p>
           </li>
           <li>
@@ -813,7 +813,7 @@
             <div class="how-vis" aria-hidden="true">
               <div class="hv-miss"><span class="hv-bad">${ICONS.x} 12 is not right</span><span class="hv-why"><b>Likely mistake:</b> you used 3x² and forgot the −4.</span><span class="hv-steps"><i class="on"></i><i class="on"></i><i></i></span></div>
             </div>
-            <h3>Miss One, See Why</h3>
+            <h3>Miss one, see why</h3>
             <p>The explanation starts the moment you get it wrong, with the mistake you probably made.</p>
           </li>
           <li>
@@ -825,15 +825,15 @@
                 <span><em>Limits</em><b style="--w:71%"></b></span>
               </div>
             </div>
-            <h3>Master the Topic</h3>
+            <h3>Master the topic</h3>
             <p>Ivy Exams sends you to more questions on that topic and tracks what’s left to review.</p>
           </li>
         </ol>
-        <div class="how-cta"><a class="btn brand-btn" href="#courses">Start Practicing</a><a class="btn ghost" href="#try">Try a Question First</a><span>Free for every Ivy Tech student. No sign-in.</span></div>
+        <div class="how-cta"><a class="btn brand-btn" href="#courses">Start practicing</a><a class="btn ghost" href="#try">Try a question first</a><span>Free for every Ivy Tech student. No sign-in.</span></div>
       </section>
 
       <section class="wrap">
-        <h2 class="section-h">Why Not Just Study a Past Exam PDF?</h2>
+        <h2 class="section-h">Why not just study a past exam PDF?</h2>
         <p class="section-sub">A PDF tells you what was on the test. Ivy Exams teaches you how to solve it.</p>
         <div class="compare" role="table">
           <div class="cmp-row cmp-headrow" role="row"><span role="columnheader"></span><span role="columnheader">Past exam PDF</span><span role="columnheader" class="us">Ivy Exams</span></div>
@@ -844,24 +844,24 @@
       <section class="wrap team-wrap">
         <img class="team-mascot" src="${HERO_IMAGE}" width="723" height="900" loading="lazy" alt="${esc(CAMPUS.alt)}" />
         <div>
-          <h2 class="section-h left">Behind Every Explanation, a Team</h2>
+          <h2 class="section-h left">Behind every explanation, a team</h2>
           <p class="section-sub left">Ivy Exams is run by Ivy Tech students. Each course has its own team.</p>
           <ul class="team-list">
             <li>${ICONS.video}<div><h3>Explainers</h3><p>Students who already passed the course record a short video for every question, worked out step by step.</p></div></li>
             <li>${ICONS.shield}<div><h3>Reviewers</h3><p>A second team member checks each explanation before it goes live.</p></div></li>
             <li>${ICONS.people}<div><h3>Instructors</h3><p>Only exams that instructors approve are published, and they can ask for changes at any time.</p></div></li>
           </ul>
-          <a class="btn ghost" href="#about">Join the Content Team</a>
+          <a class="btn ghost" href="#about">Join the content team</a>
         </div>
       </section>
 
       <section class="wrap camp-strip">
-        <div><h2 class="section-h left">Starting at Lafayette. Every Campus Next.</h2>
+        <div><h2 class="section-h left">Starting at Lafayette. Every campus next.</h2>
           <p class="section-sub left">Each Ivy Tech campus gets its own student team and its own mascot.</p></div>
         <div class="camp-chips">
           <a class="pill solid" href="#campuses">Lafayette · Live</a>
           ${["Indianapolis", "Fort Wayne", "Bloomington", "Evansville", "South Bend", "Kokomo"].map((c) => `<span class="pill">${c} · Soon</span>`).join("")}
-          <a class="btn ghost sm" href="#campuses">See All Campuses</a>
+          <a class="btn ghost sm" href="#campuses">See all campuses</a>
         </div>
       </section>
 
@@ -869,13 +869,13 @@
         <div class="promo">
           <div class="promo-badge">${ICONS.shield}</div>
           <div>
-            <h2>For Instructors: Tutoring, Not Answer Sharing</h2>
+            <h2>For instructors: tutoring, not answer sharing</h2>
             <ul class="ticks">
               <li>${ICONS.check}Only exams you approve, never exams still in use this term</li>
               <li>${ICONS.check}Explanations teach the method, not just the answer</li>
               <li>${ICONS.check}You can request edits or removal at any time</li>
             </ul>
-            <a class="btn brand-btn" href="#instructors">See How We Work with Instructors</a>
+            <a class="btn brand-btn" href="#instructors">See how we work with instructors</a>
           </div>
         </div>
       </section>`;
@@ -897,7 +897,7 @@
         hint.textContent = HINTS[kind];
         mountQuestion(box, {
           q, qid: "demo", ref: `${d.courseId}/${d.examId}/${d.index}`, source: `${c.code}, ${e.term} ${e.name}`, course: c,
-          title: "Sample Question", persist: false,
+          title: "Sample question", persist: false,
         });
       };
       document.querySelectorAll(".demo-tab").forEach((t) => t.addEventListener("click", () => {
@@ -937,22 +937,18 @@
       const matches = DATA.courses.filter((c) => !term || `${c.code}${c.name}`.toLowerCase().replace(/\s/g, "").includes(term));
       if (!matches.length) { list.innerHTML = `<p class="muted center">No courses match “${esc(q)}”.</p>`; return; }
       const depts = [...new Set(matches.map((c) => c.department || "Courses"))];
-      let n = 0;
       list.innerHTML = depts.map((d) => `
         <h2 class="dept">${esc(d)}</h2>
-        <div class="tiles">
+        <div class="ccards">
           ${matches.filter((c) => (c.department || "Courses") === d).map((c) => {
-            const k = n++;
-            const hue = (160 + k * 13) % 360;
+            const nq = c.exams.reduce((a, e) => a + e.questions.length, 0);
             return `
-            <div class="tile" style="--h:${hue}" tabindex="0">
-              ${tileArt(c, k)}
-              <div class="tile-front"><strong>${esc(c.code)}</strong><span>${esc(c.name)}</span></div>
-              <div class="tile-links">
-                <a href="#topics-${c.id}">Study by Topic</a>
-                <a href="#exams-${c.id}">Study by Exam</a>
-              </div>
-            </div>`;
+            <article class="ccard">
+              <p class="ccard-code">${esc(c.code)}</p>
+              <h3><a href="#exams-${c.id}">${esc(c.name)}</a></h3>
+              <p class="ccard-meta">${c.exams.length} exam${c.exams.length === 1 ? "" : "s"} · ${nq} questions · ${c.topics.length} topics</p>
+              <p class="ccard-links"><a href="#exams-${c.id}">By exam</a><a href="#topics-${c.id}">By topic</a></p>
+            </article>`;
           }).join("")}
         </div>`).join("");
     };
@@ -964,8 +960,8 @@
     return `
       <a class="row${done === total && total ? " complete" : ""}" href="${href}">
         <span class="row-title">${esc(title)}</span>
-        <span class="row-count">${done}/${total}</span>
-        <span class="row-go">Go</span>
+        <span class="row-count">${done} of ${total} done</span>
+        <span class="row-go" aria-hidden="true">${ICONS.right}</span>
       </a>`;
   }
 
@@ -990,8 +986,8 @@
       compact(course.code), course.name);
     const tabs = `
       <div class="tabs">
-        <a class="${mode === "exams" ? "on" : ""}" href="#exams-${course.id}">Study by Exam</a>
-        <a class="${mode === "topics" ? "on" : ""}" href="#topics-${course.id}">Study by Topic</a>
+        <a class="${mode === "exams" ? "on" : ""}" href="#exams-${course.id}">Study by exam</a>
+        <a class="${mode === "topics" ? "on" : ""}" href="#topics-${course.id}">Study by topic</a>
       </div>`;
 
     const weak = weakTopics(course);
@@ -999,12 +995,12 @@
       <div class="coach">
         <div class="coach-icon">${ICONS.target}</div>
         <div class="coach-body">
-          <h2>Your Next Step</h2>
+          <h2>Your next step</h2>
           ${weak.list.length
             ? `<p>Based on the questions you missed, review these topics first, or retry every question you got wrong.</p>
                <div class="coach-chips">${weak.list.map(([t, n]) =>
                  `<a href="#topic-${course.id}--${slug(t)}">${esc(t)} <span>${n} missed</span></a>`).join("")}</div>
-               <a class="btn dark" href="#review-${course.id}">${ICONS.target} ${(() => { const k = weak.list.reduce((t, [, n]) => t + n, 0); return k === 1 ? "Retry Your Missed Question" : `Review Your ${k} Mistakes`; })()}</a>`
+               <a class="btn dark" href="#review-${course.id}">${ICONS.target} ${(() => { const k = weak.list.reduce((t, [, n]) => t + n, 0); return k === 1 ? "Retry your missed question" : `Review Your ${k} Mistakes`; })()}</a>`
             : weak.answered
               ? `<p>No missed questions so far in ${esc(course.code)}. Keep going with a new exam.</p>`
               : `<p>Answer a few questions and Ivy Exams will tell you which topics to review. Every question comes with a step-by-step explanation.</p>`}
@@ -1024,7 +1020,7 @@
         </div>`).join("");
     } else {
       body = `
-        <h2 class="group">All Topics</h2>
+        <h2 class="group">All topics</h2>
         <div class="rows">
           ${course.topics.map((t) => {
             let total = 0, done = 0;
@@ -1058,12 +1054,12 @@
     app.innerHTML = `
       <section class="study">
         <aside class="panel side">
-          <a class="goback" href="${backHref}">${ICONS.back}<span>Go Back</span></a>
+          <a class="goback" href="${backHref}">${ICONS.back}<span>Go back</span></a>
           ${retry ? `<p class="review-note">${ICONS.target} Reviewing your mistakes. Get them right and they leave this list.</p>` : ""}${note || ""}
-          <label class="switch"><input id="show-topics" type="checkbox" ${showTopics ? "checked" : ""} /><span class="track"></span>Show Topics</label>
+          <label class="switch"><input id="show-topics" type="checkbox" ${showTopics ? "checked" : ""} /><span class="track"></span>Show topics</label>
           <div class="fmt" role="radiogroup" aria-label="Answer format">
-            <button type="button" role="radio" data-fmt="free" aria-checked="${settings.get("format") !== "mc"}">Free Response</button>
-            <button type="button" role="radio" data-fmt="mc" aria-checked="${settings.get("format") === "mc"}">Multiple Choice</button>
+            <button type="button" role="radio" data-fmt="free" aria-checked="${settings.get("format") !== "mc"}">Free response</button>
+            <button type="button" role="radio" data-fmt="mc" aria-checked="${settings.get("format") === "mc"}">Multiple choice</button>
           </div>
           <p class="fmt-note">Ivy Tech exams are usually free response. Multiple choice is fine for a quick review.</p>
           <div id="qlist" class="qlist"></div>
@@ -1160,16 +1156,16 @@
       ["Ready for class on Monday", "A weekly brief with what to reteach, the wrong answer behind it, and a question ready to show on the projector."],
     ];
     app.innerHTML = `
-      ${pageHead([{ label: "Home", href: "#home" }, { label: "For Instructors" }], "For Instructors", "Tutoring, not answer sharing.")}
+      ${pageHead([{ label: "Home", href: "#home" }, { label: "For instructors" }], "For instructors", "Tutoring, not answer sharing.")}
       <section class="wrap narrow prose">
         <p class="lead">Ivy Exams is a free study tool run by Ivy Tech students. It uses past exams the way a tutor would: as practice. When a student misses a question, a step-by-step explanation recorded by a student who already passed the course shows them how to solve it, and then they practice that topic until it clicks.</p>
 
-        <h2 class="section-h left">Our Commitments to Instructors</h2>
+        <h2 class="section-h left">Our commitments to instructors</h2>
         <div class="commit">
           ${commit.map(([t, d], i) => `<div class="commit-card"><span class="how-num">${i + 1}</span><div><h3>${t}</h3><p>${d}</p></div></div>`).join("")}
         </div>
 
-        <h2 class="section-h left">What It Does for Your Students and for You</h2>
+        <h2 class="section-h left">What it does for your students and for you</h2>
         <div class="team">
           ${gets.map(([t, d, soon]) => `<div class="team-card">${soon ? `<span class="soon">${soon}</span>` : ""}<h3>${t}</h3><p>${d}</p></div>`).join("")}
         </div>
@@ -1178,11 +1174,11 @@
           <div>
             <h2>See the Instructor View</h2>
             <p>Each instructor gets their own sign-in, with only their courses: the topics their students miss most, the most common wrong answers, and the screen where they approve each question. Students never need an account.</p>
-            <a class="btn brand-btn" href="#dashboard-math136">Instructor Sign In</a>
+            <a class="btn brand-btn" href="#dashboard-math136">Instructor sign-in</a>
           </div>
         </div>
 
-        <h2 class="section-h left">How to Share an Exam</h2>
+        <h2 class="section-h left">How to share an exam</h2>
         <ol class="flow">
           <li><strong>Send us a past exam</strong> you are comfortable sharing, for example one from a previous term.</li>
           <li><strong>Our team explains every question</strong> with a written solution and a short video. You can review them first.</li>
@@ -1191,9 +1187,9 @@
 
         <div class="promo slim">
           <div>
-            <h2>Want to Talk First?</h2>
+            <h2>Want to talk first?</h2>
             <p>We're happy to meet in office hours, show you the site, and answer any concern before you share anything.</p>
-            <a class="btn brand-btn" href="#feedback">Contact the Team</a>
+            <a class="btn brand-btn" href="#feedback">Contact the team</a>
           </div>
         </div>
       </section>`;
@@ -1278,7 +1274,7 @@
     const months = daily.map((x, i) => [x, i]).filter(([x]) => x.d.getDate() === 1)
       .map(([x, i]) => `<line x1="${X(i)}" x2="${X(i)}" y1="${pad.t}" y2="${H - pad.b}" class="g v"/><text x="${X(i)}" y="${H - pad.b + 20}" text-anchor="middle">${x.d.toLocaleString("en-US", { month: "short" })}</text>`).join("");
     const cards = [
-      ["Accuracy", pctTxt(S.acc), "c1"], ["Answers Submitted", fmtBig(S.subs), "c2"], ["Time Studied", fmtBig(S.hours) + " Hrs", "c3"],
+      ["Accuracy", pctTxt(S.acc), "c1"], ["Answers submitted", fmtBig(S.subs), "c2"], ["Time studied", fmtBig(S.hours) + " Hrs", "c3"],
       ["Questions", S.questions, "c4"], ["Exams", S.exams, "c5"], ["Courses", DATA.courses.length, "c6"],
     ];
     app.innerHTML = `
@@ -1287,17 +1283,17 @@
         <p class="dash-note">${ICONS.chart} Sample data for the demo. Real numbers appear once students start practicing.</p>
         <div class="kpis">${cards.map(([l, v, c]) => `<div class="kpi ${c}"><span>${l}</span><strong>${v}</strong></div>`).join("")}</div>
         <section class="dash-card">
-          <h2>Answers Submitted per Day</h2>
+          <h2>Answers submitted per day</h2>
           <p class="muted">The last 12 months. The spikes are the days before exams and finals.</p>
           <div class="chart-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of answers submitted per day over the last year, peaking before exam weeks">
             ${grid}${months}<path d="${area}" class="area"/><path d="${line}" class="ln"/></svg></div>
         </section>
         <section class="dash-card">
-          <h2>Course Statistics</h2>
+          <h2>Course statistics</h2>
           <div class="tbl-wrap"><table class="ctable">
             <thead><tr>
               <th><button data-k="name">Course</button></th><th><button data-k="acc">Accuracy</button></th>
-              <th><button data-k="subs">Answers</button></th><th><button data-k="hours">Time Studied</button></th>
+              <th><button data-k="subs">Answers</button></th><th><button data-k="hours">Time studied</button></th>
             </tr></thead><tbody></tbody></table></div>
         </section>
       </section>`;
@@ -1320,12 +1316,12 @@
 
   function legalView() {
     app.innerHTML = `
-      ${pageHead([{ label: "Home", href: "#home" }, { label: "Terms and Privacy" }], "Terms and Privacy")}
+      ${pageHead([{ label: "Home", href: "#home" }, { label: "Terms and privacy" }], "Terms and privacy")}
       <section class="wrap narrow prose">
         <h2 class="section-h left">Privacy</h2>
         <p>Students don't create accounts. Your progress and settings are saved only in your own browser, and you can erase them from the About page.</p>
         <p>To show how other students answered and to help instructors see which topics are hard, the site counts answers per question without names, emails or anything that identifies you.</p>
-        <p>When you use Ask the Tutor, your question and the exam question are sent to an AI model (Claude, by Anthropic) to write the reply. Don't type personal information into it.</p>
+        <p>When you use Ask the tutor, your question and the exam question are sent to an AI model (Claude, by Anthropic) to write the reply. Don't type personal information into it.</p>
         <p>Instructors sign in with their Ivy Tech email so they can review their own courses.</p>
         <h2 class="section-h left">Terms</h2>
         <p>Ivy Exams is a free study resource made by students. It only publishes exams that instructors approved for practice, and instructors can ask us to change or remove anything at any time.</p>
@@ -1384,7 +1380,7 @@
       studying: ["Studying", `
         <h3>While you study</h3><p class="set-sub">How explanations and help show up.</p>
         ${toggle("autoplay", "Play the explanation when you miss", "The step-by-step explanation starts on its own after a wrong answer.")}
-        ${toggle("hints", "Show the Get a Hint button", "On free-response questions, reveal the solution one step at a time.")}
+        ${toggle("hints", "Show the “Get a hint” button", "On free-response questions, reveal the solution one step at a time.")}
         ${toggle("topics", "Show topics in the question list", "Each question in the sidebar shows its topic tag.")}`],
       answers: ["Answer choices", `
         <h3>Answer format</h3><p class="set-sub">Ivy Tech exams are usually free response, so that is the default. Multiple choice is fine for a quick review.</p>
@@ -1407,7 +1403,6 @@
         </tbody></table>
         <h3>Extras</h3>
         <div class="set-extras">
-          <button class="btn ghost" id="set-banner">Show the announcement again</button>
           <a class="btn ghost" href="#about" id="set-reset">Reset my progress…</a>
         </div>`],
     };
@@ -1450,8 +1445,6 @@
         pane.querySelectorAll("[data-fmt-set]").forEach((x) => { x.classList.toggle("sel", x === b); x.setAttribute("aria-pressed", String(x === b)); });
       }));
       pane.querySelectorAll("[data-set]").forEach((i) => i.addEventListener("change", () => { settings.set(i.dataset.set, i.checked); S[i.dataset.set] = i.checked; }));
-      const sb = pane.querySelector("#set-banner");
-      if (sb) sb.addEventListener("click", () => { try { localStorage.removeItem("ivy-exams-banner"); } catch {} document.getElementById("banner").hidden = false; sb.textContent = "Done"; });
       const sr = pane.querySelector("#set-reset");
       if (sr) sr.addEventListener("click", () => close(false));
     };
@@ -1481,8 +1474,8 @@
   function paletteItems() {
     const items = [
       ["Home", "#home", "Page"], ["Courses", "#courses", "Page"], ["Stats", "#stats", "Page"],
-      ["For Instructors", "#instructors", "Page"], ["Instructor Sign In", "#instructor-login", "Page"], ["Campuses", "#campuses", "Page"],
-      ["About", "#about", "Page"], ["Feedback", "#feedback", "Page"], ["Terms and Privacy", "#legal", "Page"],
+      ["For instructors", "#instructors", "Page"], ["Instructor sign-in", "#instructor-login", "Page"], ["Campuses", "#campuses", "Page"],
+      ["About", "#about", "Page"], ["Feedback", "#feedback", "Page"], ["Terms and privacy", "#legal", "Page"],
     ];
     DATA.courses.forEach((c) => {
       items.push([`${c.code} ${c.name}`, `#exams-${c.id}`, "Course"]);
@@ -1552,30 +1545,30 @@
   function instructorLoginView(next) {
     const demoCourses = APPROVED_INSTRUCTORS["demo.instructor@ivytech.edu"];
     app.innerHTML = `
-      ${pageHead([{ label: "Home", href: "#home" }, { label: "For Instructors", href: "#instructors" }, { label: "Instructor Sign In" }], "Instructor Sign In", "Only instructors can open the Instructor View. Students use Ivy Exams without signing in.")}
+      ${pageHead([{ label: "Home", href: "#home" }, { label: "For instructors", href: "#instructors" }, { label: "Instructor sign-in" }], "Instructor sign-in", "Only instructors can open the Instructor View. Students use Ivy Exams without signing in.")}
       <section class="wrap narrow">
         <div class="panel login">
           <p class="dash-note">${ICONS.shield} Students have @ivytech.edu emails too, so an Ivy Tech email alone never opens the Instructor View.</p>
 
-          <h2 class="li-h">Sign In with IvyLearn</h2>
+          <h2 class="li-h">Sign in with IvyLearn</h2>
           <p class="muted">Open Ivy Exams from your course in IvyLearn. IvyLearn tells us you are the course’s instructor, so there is nothing to set up. A student opening the same link gets the student view.</p>
-          <button class="btn brand-btn li-big" id="li-ivylearn">${ICONS.book} Sign In with IvyLearn (Demo)</button>
+          <button class="btn brand-btn li-big" id="li-ivylearn">${ICONS.book} Sign in with IvyLearn (demo)</button>
 
           <div class="li-or"><span>or, before your course is connected</span></div>
 
-          <h2 class="li-h">Email Sign-In Link</h2>
+          <h2 class="li-h">Email sign-in link</h2>
           <p class="muted">For instructors our team has already verified. We check each instructor in Ivy Tech’s faculty directory and add their courses ourselves.</p>
           <form id="login-form" novalidate>
             <label class="free-label" for="li-email">Your Ivy Tech email</label>
             <input id="li-email" class="free-input wide" type="email" autocomplete="email" spellcheck="false" placeholder="name${INSTRUCTOR_DOMAIN}" />
             <p class="li-err" role="alert" hidden></p>
-            <button class="btn dark" type="submit">Email Me a Sign-In Link</button>
+            <button class="btn dark" type="submit">Email me a sign-in link</button>
             <p class="muted small">Demo: <button type="button" class="linkish" id="li-demo">use the verified demo instructor</button>.</p>
           </form>
           <div id="li-sent" hidden>
             <h2>Check your email</h2>
             <p>We sent a sign-in link to <strong id="li-to"></strong>. It works once, expires in 15 minutes, and opens only your courses.</p>
-            <button class="btn brand-btn" id="li-open">Open the Link (Demo)</button>
+            <button class="btn brand-btn" id="li-open">Open the link (demo)</button>
           </div>
           <form id="li-request" hidden novalidate>
             <h2>You’re not on the instructor list yet</h2>
@@ -1585,7 +1578,7 @@
             <label class="free-label" for="rq-course">Courses you teach</label>
             <input id="rq-course" class="free-input wide" placeholder="e.g. MATH 136, sections 01 and 03" />
             <p class="li-err" role="alert" hidden></p>
-            <button class="btn dark" type="submit">Request Instructor Access</button>
+            <button class="btn dark" type="submit">Request instructor access</button>
           </form>
           <div id="li-requested" hidden>
             <h2>Request sent</h2>
@@ -1709,7 +1702,7 @@
     if (isFree(q)) {
       const rows = [{ label: `${q.answerText || esc(T_answer(q))} (correct)`, v: c.right, ok: true }];
       let used = c.right;
-      Object.entries(c.wrong).forEach(([k, v]) => { rows.push({ label: esc(window.IVY_TUTOR.pretty(k)), v, why: q.mistakes[k] }); used += v; });
+      Object.entries(c.wrong).forEach(([k, v]) => { rows.push({ label: q.expr ? `$${mathToTex(k)}$` : esc(window.IVY_TUTOR.pretty(k)), v, why: q.mistakes[k] }); used += v; });
       if (1 - used > 0.01) rows.push({ label: "Other answers", v: 1 - used });
       return { total: c.total, rows };
     }
@@ -1745,7 +1738,7 @@
         <footer>
           <button class="btn ghost pj-prev" ${stage === 0 ? "disabled" : ""}>${ICONS.left} Back</button>
           <span class="muted">Space for next · Esc to close</span>
-          <button class="btn brand-btn pj-next" ${stage === 2 ? "disabled" : ""}>${stage === 0 ? "Show What Students Answered" : "Show the Method"} ${ICONS.right}</button>
+          <button class="btn brand-btn pj-next" ${stage === 2 ? "disabled" : ""}>${stage === 0 ? "Show what students answered" : "Show the method"} ${ICONS.right}</button>
         </footer>`;
       back.querySelector(".pj-x").onclick = close;
       back.querySelector(".pj-prev").onclick = () => { if (stage > 0) { stage--; draw(); } };
@@ -1774,8 +1767,8 @@
   }
 
   const DASH_TABS = [
-    ["week", "This Week", "target"], ["topics", "Topics", "chart"], ["answers", "Wrong Answers", "x"],
-    ["sets", "Practice Sets", "pencil"], ["students", "Students", "people"], ["questions", "Questions", "check"], ["ivylearn", "IvyLearn", "book"],
+    ["week", "This week", "target"], ["topics", "Topics", "chart"], ["answers", "Wrong answers", "x"],
+    ["sets", "Practice sets", "pencil"], ["students", "Students", "people"], ["questions", "Questions", "check"], ["ivylearn", "IvyLearn", "book"],
   ];
 
   function dashboardView(course, tab) {
@@ -1804,9 +1797,9 @@
     const topicActions = (t) => {
       const q = questionFor(t.topic);
       return `<div class="t-actions">
-        ${q ? `<button class="btn ghost sm" data-project="${q.qid}">${ICONS.play} Show in Class</button>` : ""}
-        <button class="btn ghost sm" data-assign="${t.slug}">${ICONS.pencil} Assign Practice</button>
-        <button class="btn ghost sm" data-reviewed="${esc(t.topic)}" aria-pressed="${!!t.reviewed}">${ICONS.check} ${t.reviewed ? `Reviewed ${new Date(t.reviewed).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Mark Reviewed in Class"}</button>
+        ${q ? `<button class="btn ghost sm" data-project="${q.qid}">${ICONS.play} Show in class</button>` : ""}
+        <button class="btn ghost sm" data-assign="${t.slug}">${ICONS.pencil} Assign practice</button>
+        <button class="btn ghost sm" data-reviewed="${esc(t.topic)}" aria-pressed="${!!t.reviewed}">${ICONS.check} ${t.reviewed ? `Reviewed ${new Date(t.reviewed).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "Mark reviewed in class"}</button>
       </div>`;
     };
 
@@ -1825,7 +1818,7 @@
         </div>
 
         <section class="dash-card">
-          <h2>${ICONS.target} Reteach Before ${S.next ? esc(S.next.name) : "the Next Exam"}</h2>
+          <h2>${ICONS.target} Reteach before ${S.next ? esc(S.next.name) : "the next exam"}</h2>
           <p class="muted">The topics with the lowest accuracy this week, the wrong answer behind each one, and a question ready to put on the projector.</p>
           <div class="reteach">
             ${reteach.map((t, i) => { const q = questionFor(t.topic); const sp = q ? answerSpread(q.q).rows.filter((x) => !x.ok && x.why).sort((a, b) => b.v - a.v)[0] : null; return `
@@ -1839,14 +1832,14 @@
 
         <div class="dash-grid">
           <section class="dash-card">
-            <h2>${ICONS.check} Did Your Review Work?</h2>
+            <h2>${ICONS.check} Did your review work?</h2>
             ${reviewedTopics.length ? `<p class="muted">Accuracy on each topic before and after you reviewed it in class.</p>
               <ul class="impact">${reviewedTopics.map((t) => `<li><strong>${esc(t.topic)}</strong>${sparkline(t.weeks, 140, 36, 6)}<span class="${t.delta >= 0 ? "up" : "down"}">${t.delta >= 0 ? "+" : ""}${Math.round(t.delta * 100)} pts</span></li>`).join("")}</ul>`
-              : `<p class="muted">Press <strong>Mark Reviewed in Class</strong> on any topic. From then on you see whether accuracy went up after your review, so you know which explanations land.</p>
+              : `<p class="muted">Press <strong>Mark reviewed in class</strong> on any topic. From then on you see whether accuracy went up after your review, so you know which explanations land.</p>
                  <div class="impact-empty">${sparkline([0.45, 0.47, 0.44, 0.5, 0.49, 0.51, 0.66, 0.72], 220, 60, 6)}<span>Example: +21 pts after a class review</span></div>`}
           </section>
           <section class="dash-card">
-            <h2>${ICONS.hourglass} When Your Students Study</h2>
+            <h2>${ICONS.hourglass} When your students study</h2>
             <p class="muted">Answers by day and time this term. Most studying happens when office hours and tutoring are closed.</p>
             <div class="heat" role="img" aria-label="Heat map of study times, busiest on ${peakTxt}">
               <span></span>${BLOCKS.map((b) => `<span class="hx">${b}</span>`).join("")}
@@ -1859,18 +1852,18 @@
           <section class="dash-card slim-card">
             <h2>${ICONS.people} ${S.roster.filter((x) => x.days > 7).length} students haven’t practiced in a week</h2>
             <p class="muted">${canvas ? "From your IvyLearn roster. Only you see names." : "Connect IvyLearn to see who they are. Students never make an Ivy Exams account."}</p>
-            <button class="btn ghost" data-go="students">See Students</button>
+            <button class="btn ghost" data-go="students">See students</button>
           </section>
           <section class="dash-card slim-card">
             <h2>${ICONS.shield} ${pending} questions wait for your review</h2>
             <p class="muted">Nothing goes live in your course until you approve it.</p>
-            <button class="btn ghost" data-go="questions">Review Questions</button>
+            <button class="btn ghost" data-go="questions">Review questions</button>
           </section>
         </div>`,
 
       topics: () => `
         <section class="dash-card">
-          <h2>Topic Mastery</h2>
+          <h2>Topic mastery</h2>
           <p class="muted">Share of answers correct per topic, over the last 8 weeks. A line marks the week you reviewed a topic in class.</p>
           <div class="ttable" role="table">
             <div class="tr th" role="row"><span role="columnheader">Topic</span><span role="columnheader">Correct</span><span role="columnheader">Last 8 weeks</span><span role="columnheader">Status</span><span role="columnheader"></span></div>
@@ -1887,7 +1880,7 @@
 
       answers: () => `
         <section class="dash-card">
-          <h2>Wrong Answers, Explained</h2>
+          <h2>Wrong answers, explained</h2>
           <p class="muted">Every question, hardest first, with what students actually answered and the misconception behind each wrong answer. Add a tip and students see it right after they miss that question.</p>
           <div class="wa-list">
             ${hardest.map((x) => { const tip = (review[x.qid] || {}).tip || ""; return `
@@ -1899,9 +1892,9 @@
                   <form class="wa-tip">
                     <label class="free-label" for="tip-${x.qid.replace(/\W/g, "-")}">Your tip for students who miss this</label>
                     <div class="wa-row"><input id="tip-${x.qid.replace(/\W/g, "-")}" class="ask-input" maxlength="280" placeholder="e.g. On my exams, always check the sign after you distribute." value="${esc(tip)}" />
-                    <button class="btn dark" type="submit">Save Tip</button></div>
+                    <button class="btn dark" type="submit">Save tip</button></div>
                   </form>
-                  <div class="t-actions"><button class="btn ghost sm" data-project="${x.qid}">${ICONS.play} Show in Class</button></div>
+                  <div class="t-actions"><button class="btn ghost sm" data-project="${x.qid}">${ICONS.play} Show in class</button></div>
                 </div>
               </details>`; }).join("")}
           </div>
@@ -1913,7 +1906,7 @@
         return `
         <div class="dash-grid sets-grid">
           <section class="dash-card">
-            <h2>Build a Practice Set</h2>
+            <h2>Build a practice set</h2>
             <p class="muted">Pick topics and Ivy Exams mixes questions from them. Mixed practice makes students choose the method, like on the real exam.</p>
             <form id="set-form">
               <fieldset class="set-topics"><legend class="free-label">Topics</legend>
@@ -1925,20 +1918,20 @@
               </div>
               <label class="li-course"><input type="checkbox" id="set-credit" ${canvas ? "" : "disabled"}/> Give completion credit in the IvyLearn gradebook ${canvas ? "" : `<small class="muted">(connect IvyLearn first)</small>`}</label>
               <p class="li-err" role="alert" hidden></p>
-              <button class="btn brand-btn" type="submit">Create Practice Set</button>
+              <button class="btn brand-btn" type="submit">Create practice set</button>
             </form>
           </section>
           <section class="dash-card">
-            <h2>Your Practice Sets</h2>
+            <h2>Your Practice sets</h2>
             <p class="muted">Share the link anywhere, or add it to a module in IvyLearn.</p>
             <div class="sets">${sets.length ? sets.slice().reverse().map((s) => { const link = `${location.origin}${location.pathname}${location.search}#set-${course.id}--${s.topics.join(".")}--${s.n}`; const started = 6 + (s.n * 3 + s.topics.length * 5) % 19; return `
               <article class="set-card">
                 <h3>${esc(s.title)}</h3>
                 <p class="muted small">${s.n} mixed questions · due ${fmtDate(s.due)}${s.credit ? " · completion credit" : ""} · ${started} students started (sample)</p>
                 <div class="t-actions">
-                  <a class="btn ghost sm" href="#set-${course.id}--${s.topics.join(".")}--${s.n}">Open as a Student</a>
-                  <button class="btn ghost sm" data-copy="${esc(link)}">Copy Link</button>
-                  <button class="btn ghost sm" data-module="${esc(s.title)}">${ICONS.book} Add to IvyLearn Module</button>
+                  <a class="btn ghost sm" href="#set-${course.id}--${s.topics.join(".")}--${s.n}">Open as a student</a>
+                  <button class="btn ghost sm" data-copy="${esc(link)}">Copy link</button>
+                  <button class="btn ghost sm" data-module="${esc(s.title)}">${ICONS.book} Add to IvyLearn module</button>
                 </div>
               </article>`; }).join("") : `<p class="empty">No sets yet. Build one on the left; it takes 10 seconds.</p>`}</div>
           </section>
@@ -1948,17 +1941,17 @@
       students: () => {
         if (!canvas) return `
           <section class="dash-card students-locked">
-            <h2>${ICONS.people} See Who Is Practicing</h2>
+            <h2>${ICONS.people} See who is practicing</h2>
             <p>Students use Ivy Exams without an account, so on its own Ivy Exams only knows what the class does as a whole. When your course is connected to IvyLearn, students open Ivy Exams from your course, IvyLearn tells us who they are, and this page shows each student’s practice. Only you see it.</p>
             <ul class="checks"><li>${ICONS.check} Who hasn’t practiced in a week, so you can nudge them before the exam</li><li>${ICONS.check} Each student’s weakest topic</li><li>${ICONS.check} Message a group in IvyLearn in one click</li></ul>
-            <button class="btn brand-btn" data-connect>Connect IvyLearn (Demo)</button>
+            <button class="btn brand-btn" data-connect>Connect IvyLearn (demo)</button>
           </section>`;
         const idle = S.roster.filter((x) => x.days > 7);
         const sorted = S.roster.slice().sort((a, b) => b.days - a.days);
         return `
           <section class="dash-card">
             <div class="row-between"><div><h2>Students</h2><p class="muted">From your IvyLearn roster: ${S.enrolled} enrolled, ${S.active} practiced this week. Showing ${S.roster.length} sample students, least recent first.</p></div>
-              <button class="btn brand-btn" data-message="${idle.length}">${ICONS.mail} Message the ${idle.length} Who Haven’t Practiced</button></div>
+              <button class="btn brand-btn" data-message="${idle.length}">${ICONS.mail} Message the ${idle.length} who haven’t practiced</button></div>
             <div class="ttable stud" role="table">
               <div class="tr th" role="row"><span role="columnheader">Student</span><span role="columnheader">Last practiced</span><span role="columnheader">Answers</span><span role="columnheader">Correct</span><span role="columnheader">Weakest topic</span></div>
               ${sorted.map((x) => `<div class="tr ${x.days > 7 ? "idle" : ""}" role="row"><span role="cell"><strong>${esc(x.name)}</strong></span><span role="cell">${x.days === 0 ? "Today" : x.days === 1 ? "Yesterday" : `${x.days} days ago`}</span><span role="cell">${x.q}</span><span role="cell">${pct(x.acc)}</span><span role="cell">${esc(x.weak)}</span></div>`).join("")}
@@ -1969,7 +1962,7 @@
 
       questions: () => `
         <section class="dash-card">
-          <h2>Review Questions Before Students See Them</h2>
+          <h2>Review questions before students see them</h2>
           <p class="muted">Nothing goes live without your approval. Approve, hide, or leave a note for the student team.</p>
           <div class="rq-list">
             ${qs.map((x) => {
@@ -1993,7 +1986,7 @@
                 <form class="rq-note" ${r.note ? "" : "hidden"}>
                   <label class="sr-only" for="note-${fid}">Note for the student team</label>
                   <input id="note-${fid}" class="ask-input" maxlength="300" placeholder="e.g. Show the factoring step more slowly" value="${esc(r.note || "")}" />
-                  <button class="btn dark" type="submit">Save Note</button>
+                  <button class="btn dark" type="submit">Save note</button>
                 </form>
               </article>`;
             }).join("")}
@@ -2018,7 +2011,7 @@
             </div>
             <ol class="il-steps">
               <li><h3>Today, without IT</h3><p>Copy a practice set link and add it to a module as an external link, or put it in an announcement. Students click and practice. Nothing to install.</p>
-                <div class="t-actions"><button class="btn ghost sm" data-go="sets">Make a Practice Set</button></div></li>
+                <div class="t-actions"><button class="btn ghost sm" data-go="sets">Make a practice set</button></div></li>
               <li><h3>Ivy Exams inside IvyLearn</h3><p>Once Ivy Tech’s IvyLearn team approves the Ivy Exams app (LTI 1.3, the standard Canvas uses for tools like this), each course gets:</p>
                 <ul class="checks">
                   <li>${ICONS.check} An <strong>Ivy Exams</strong> link in the course menu</li>
@@ -2028,16 +2021,16 @@
                   <li>${ICONS.check} Your roster, so the Students page works</li>
                   <li>${ICONS.check} Exam dates from your course calendar, to time review before each exam</li>
                 </ul>
-                <button class="btn ${canvas ? "ghost" : "brand-btn"}" data-connect>${canvas ? "Disconnect (Demo)" : "Connect IvyLearn (Demo)"}</button></li>
+                <button class="btn ${canvas ? "ghost" : "brand-btn"}" data-connect>${canvas ? "Disconnect (demo)" : "Connect IvyLearn (demo)"}</button></li>
             </ol>
           </div>
         </section>
         <section class="dash-card">
-          <h2>Exam Dates</h2>
+          <h2>Exam dates</h2>
           <p class="muted">${canvas ? "Read from your IvyLearn calendar (demo). You can change them here." : "Used for the countdown and to send students spaced review before each exam."}</p>
           <form id="exam-dates" class="exam-dates">
             ${S.exams.map((e, i) => `<label><input class="free-input" data-i="${i}" data-f="name" value="${esc(e.name)}" aria-label="Exam name"/><input class="free-input" type="date" data-i="${i}" data-f="date" value="${new Date(e.date).toISOString().slice(0, 10)}" aria-label="${esc(e.name)} date"/></label>`).join("")}
-            <button class="btn dark" type="submit">Save Dates</button>
+            <button class="btn dark" type="submit">Save dates</button>
           </form>
           <label class="set-row"><span><strong>Monday email</strong><span>Get the This Week page in your Ivy Tech inbox every Monday at 7 AM.</span></span>
             <span class="switch"><input type="checkbox" id="digest" ${instStore.get("digest", true) ? "checked" : ""}/><span class="track"></span></span></label>
@@ -2047,16 +2040,16 @@
     };
 
     app.innerHTML = `
-      ${pageHead([{ label: "Home", href: "#home" }, { label: "For Instructors", href: "#instructors" }, { label: "Instructor View" }], `${course.code} Instructor View`, course.name)}
+      ${pageHead([{ label: "Home", href: "#home" }, { label: "For instructors", href: "#instructors" }, { label: "Instructor View" }], `${course.code} Instructor View`, course.name)}
       <section class="wrap dash dash2">
         <div class="dash-who">
           <nav class="dash-tabs" aria-label="Course">${courseTabs}</nav>
-          <p>${esc(me.email)}${me.via === "ivylearn" ? " · via IvyLearn, Instructor role" : " · verified instructor"} · <button class="linkish" id="sign-out">Sign Out</button></p>
+          <p>${esc(me.email)}${me.via === "ivylearn" ? " · via IvyLearn, Instructor role" : " · verified instructor"} · <button class="linkish" id="sign-out">Sign out</button></p>
         </div>
         <p class="dash-note">${ICONS.shield} Demo with sample numbers. This is what an instructor sees once their course is on Ivy Exams.</p>
         <div class="dash-shell">
           <nav class="dash-nav" aria-label="Instructor View sections">
-            ${DASH_TABS.map(([k, t, ic]) => `<a href="#dashboard-${course.id}--${k}" ${k === tab ? 'aria-current="page"' : ""}>${ICONS[ic]}<span>${t}</span>${k === "questions" && pending ? `<b class="badge">${pending}</b>` : ""}${k === "ivylearn" && !canvas ? `<b class="badge soft">Setup</b>` : ""}</a>`).join("")}
+            ${DASH_TABS.map(([k, t, ic]) => `<a href="#dashboard-${course.id}--${k}" ${k === tab ? 'aria-current="page"' : ""}>${ICONS[ic]}<span>${t}</span>${k === "questions" && pending ? `<b class="badge">${pending}</b>` : ""}</a>`).join("")}
           </nav>
           <div class="dash-pane">${PANES[tab]()}</div>
         </div>
@@ -2076,7 +2069,7 @@
     }));
     pane.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => { instStore.set("canvas", !canvas); rerender(); toast(canvas ? "IvyLearn disconnected (demo)." : `${ICONS.check} Connected to IvyLearn (demo). Roster, gradebook and exam dates are now available.`); }));
     pane.querySelectorAll("[data-message]").forEach((b) => b.addEventListener("click", () => toast(`${ICONS.mail} Demo: on the live site this opens an IvyLearn message to those ${b.dataset.message} students, with a link to a practice set.`)));
-    pane.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy).catch(() => {}); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy Link"), 1500); }));
+    pane.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy).catch(() => {}); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy link"), 1500); }));
     pane.querySelectorAll("[data-module]").forEach((b) => b.addEventListener("click", () => canvas
       ? toast(`${ICONS.check} Added “${esc(b.dataset.module)}” to your next module in IvyLearn (demo).`)
       : toast("Connect IvyLearn first, or copy the link and add it to a module as an external URL.")));
@@ -2102,7 +2095,7 @@
     pane.querySelectorAll(".wa-tip").forEach((f) => f.addEventListener("submit", (ev) => {
       ev.preventDefault();
       reviewStore.set(f.closest(".wa").dataset.qid, { tip: f.querySelector("input").value.trim(), tipBy: me.email });
-      const b = f.querySelector("button"); b.textContent = "Saved. Students see it now"; setTimeout(() => (b.textContent = "Save Tip"), 2000);
+      const b = f.querySelector("button"); b.textContent = "Saved. Students see it now"; setTimeout(() => (b.textContent = "Save tip"), 2000);
     }));
     const ed = document.getElementById("exam-dates");
     if (ed) ed.addEventListener("submit", (ev) => {
@@ -2128,7 +2121,7 @@
       form.addEventListener("submit", (ev) => {
         ev.preventDefault();
         reviewStore.set(id, { note: form.querySelector("input").value.trim(), noteBy: me.email });
-        const b = form.querySelector("button"); b.textContent = "Saved"; setTimeout(() => (b.textContent = "Save Note"), 1500);
+        const b = form.querySelector("button"); b.textContent = "Saved"; setTimeout(() => (b.textContent = "Save note"), 1500);
       });
     });
     renderMath(app);
@@ -2146,11 +2139,11 @@
         <h2 class="group">Live</h2>
         <div class="camp-grid">${live.map((c) => { const k = CAMPUSES[slug(c)]; return `
           <a class="camp live" href="?campus=${slug(c)}#courses"><img src="${k.head}" width="160" height="160" alt="" /><span><strong>${esc(c)}</strong><small>${DATA.courses.length} courses · Open now</small></span><span class="pill solid">Live</span></a>`; }).join("")}</div>
-        <div class="row-between"><h2 class="group">Coming Soon</h2><label class="camp-search">${ICONS.search}<input id="camp-q" type="search" placeholder="Find your campus" aria-label="Find your campus" /></label></div>
+        <div class="row-between"><h2 class="group">Coming soon</h2><label class="camp-search">${ICONS.search}<input id="camp-q" type="search" placeholder="Find your campus" aria-label="Find your campus" /></label></div>
         <div class="camp-grid" id="camp-soon">${soon.map((c) => `
           <div class="camp" data-name="${esc(c.toLowerCase())}"><span class="camp-ini" aria-hidden="true">${esc(c.split(" ").map((w) => w[0]).join("").slice(0, 2))}</span><span><strong>${esc(c)}</strong><small>Coming soon</small></span></div>`).join("")}</div>
         <p class="camp-none" hidden>No campus matches. <a href="#feedback">Tell us where you study</a>.</p>
-        <div class="promo slim"><div><h2>Bring Ivy Exams to Your Campus</h2><p>Each campus gets its own team of students and its own mascot. If you want to start one, we’ll share everything we built at Lafayette.</p><a class="btn brand-btn" href="#feedback">Start a Campus Team</a></div></div>
+        <div class="promo slim"><div><h2>Bring Ivy Exams to your campus</h2><p>Each campus gets its own team of students and its own mascot. If you want to start one, we’ll share everything we built at Lafayette.</p><a class="btn brand-btn" href="#feedback">Start a campus team</a></div></div>
       </section>`;
     const qi = document.getElementById("camp-q");
     qi.addEventListener("input", () => {
@@ -2166,11 +2159,11 @@
       <section class="wrap narrow prose">
         <p>Ivy Exams is a free study site made by Ivy Tech students for Ivy Tech students. It is not an exam bank: it is a tutor that uses past exams as practice.
         Every question has a step-by-step explanation recorded by a student who already passed the course, and when you miss a question it shows you why and sends you to more practice on that topic.</p>
-        <h2 class="section-h left">Join the Content Team</h2>
+        <h2 class="section-h left">Join the content team</h2>
         <p>Passed a course that's on Ivy Exams, or one that should be? We're looking for students to record explanations and review them. <a href="#feedback">Get in touch</a>.</p>
         <p>Your progress is saved in your browser, so you can pick up where you left off.</p>
         <p class="muted">The questions currently on the site are sample placeholders while real exams are collected.</p>
-        <p><button id="reset" class="btn ghost" aria-live="polite">Reset My Progress</button></p>
+        <p><button id="reset" class="btn ghost" aria-live="polite">Reset my progress</button></p>
       </section>`;
     const resetBtn = document.getElementById("reset");
     let backup = null, undoTimer = null;
@@ -2178,12 +2171,12 @@
       if (backup !== null) {
         try { localStorage.setItem(progress.key, backup); } catch {}
         backup = null; clearTimeout(undoTimer);
-        resetBtn.textContent = "Reset My Progress";
+        resetBtn.textContent = "Reset my progress";
         return;
       }
       try { backup = localStorage.getItem(progress.key) || "{}"; localStorage.removeItem(progress.key); } catch {}
       resetBtn.textContent = "Progress reset. Undo";
-      undoTimer = setTimeout(() => { backup = null; resetBtn.textContent = "Reset My Progress"; }, 8000);
+      undoTimer = setTimeout(() => { backup = null; resetBtn.textContent = "Reset my progress"; }, 8000);
     });
   }
 
@@ -2209,9 +2202,9 @@
     document.title = "Ivy Exams";
     window.scrollTo(0, 0);
     const h = location.hash.replace(/^#/, "");
-    document.querySelectorAll(".topnav a").forEach((a) => {
+    document.querySelectorAll(".topnav a, .mobile-menu a").forEach((a) => {
       const name = a.getAttribute("href").slice(1);
-      a.classList.toggle("on", name === (h === "try" ? "home" : /^(dashboard|instructor-login)/.test(h) ? "instructors" : h === "stats" ? "home" : h || "home") || (name === "courses" && /^(exams|topics|exam|topic|review)-/.test(h)));
+      a.classList.toggle("on", name === (h === "try" ? "home" : /^(dashboard|instructor-login)/.test(h) ? "instructors" : h || "home") || (name === "courses" && /^(exams|topics|exam|topic|review)-/.test(h)));
     });
     document.body.classList.toggle("studying", /^(exam|topic|review)-/.test(h));
 
@@ -2219,11 +2212,11 @@
     if (h === "courses") return coursesView();
     if (h === "about") return aboutView();
     if (h === "feedback") return feedbackView();
-    if (h === "instructors") { document.title = "For Instructors · Ivy Exams"; return instructorsView(); }
+    if (h === "instructors") { document.title = "For instructors · Ivy Exams"; return instructorsView(); }
     if (h === "try") return homeView();
     if (h === "stats") { document.title = "Stats · Ivy Exams"; return statsView(); }
-    if (h === "legal") { document.title = "Terms and Privacy · Ivy Exams"; return legalView(); }
-    if (h === "instructor-login") { document.title = "Instructor Sign In · Ivy Exams"; return instructorLoginView(); }
+    if (h === "legal") { document.title = "Terms and privacy · Ivy Exams"; return legalView(); }
+    if (h === "instructor-login") { document.title = "Instructor sign-in · Ivy Exams"; return instructorLoginView(); }
     if (h === "campuses") { document.title = "Campuses · Ivy Exams"; return campusesView(); }
     const sm = h.match(/^set-([a-z0-9]+)--([a-z0-9.-]+)--(\d+)$/);
     if (sm) {
@@ -2237,7 +2230,7 @@
     const dm = h.match(/^dashboard(?:-([a-z0-9]+))?(?:--([a-z]+))?$/);
     if (dm) {
       const me = session.get();
-      if (!me || !me.via) { session.set(null); document.title = "Instructor Sign In · Ivy Exams"; return instructorLoginView(dm[1]); }
+      if (!me || !me.via) { session.set(null); document.title = "Instructor sign-in · Ivy Exams"; return instructorLoginView(dm[1]); }
       const c = findCourse(dm[1] && me.courses.includes(dm[1]) ? dm[1] : me.courses[0]);
       if (!c) { session.set(null); return instructorLoginView(); }
       document.title = `${c.code} Instructor View · Ivy Exams`;
@@ -2294,11 +2287,16 @@
   darkMQ.addEventListener("change", applyTheme);
   document.getElementById("theme-toggle").addEventListener("click", () => openSettings(applyTheme));
 
-  // announcement banner (dismissed once per browser)
-  const banner = document.getElementById("banner");
-  let bannerOff = false; try { bannerOff = localStorage.getItem("ivy-exams-banner") === "off"; } catch {}
-  banner.hidden = bannerOff;
-  banner.querySelector(".banner-x").addEventListener("click", () => { banner.hidden = true; try { localStorage.setItem("ivy-exams-banner", "off"); } catch {} });
+  // mobile menu (under 768px the top links move into this panel)
+  const menuBtn = document.getElementById("menu-btn"), menu = document.getElementById("mobile-menu");
+  const setMenu = (open) => { menu.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open)); menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu"); };
+  menuBtn.addEventListener("click", () => setMenu(menu.hidden));
+  menu.addEventListener("click", (e) => {
+    if (e.target.closest("a")) setMenu(false);
+    if (e.target.closest("#menu-settings")) { setMenu(false); openSettings(applyTheme); }
+  });
+  window.addEventListener("hashchange", () => setMenu(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { setMenu(false); menuBtn.focus(); } });
 
   // Ctrl+K / Cmd+K opens "Jump to a page"
   document.getElementById("jump").addEventListener("click", openPalette);

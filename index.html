@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preload" as="image" href="mascot-head.webp" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" />
   <link rel="stylesheet" href="styles.css" />
   <script>
     window.MathJax = {
@@ -39,7 +39,8 @@
     <nav class="topnav">
       <a href="#home">Home</a>
       <a href="#courses">Courses</a>
-      <a href="#instructors">For Instructors</a>
+      <a href="#instructors">For instructors</a>
+      <a href="#stats">Stats</a>
       <a href="#about">About</a>
     </nav>
     <button id="jump" class="jump" aria-label="Jump to a page" aria-keyshortcuts="Control+K">
@@ -49,21 +50,28 @@
     <button id="theme-toggle" class="gear" title="Settings" aria-label="Settings" aria-haspopup="dialog">
       <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.830l.06-.06A1.65 1.65 0 0 0 4.680 15a1.650 1.650 0 0 0-1.510-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
     </button>
+    <button id="menu-btn" class="menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+      <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
   </header>
+  <nav id="mobile-menu" class="mobile-menu" aria-label="Menu" hidden>
+    <a href="#home">Home</a>
+    <a href="#courses">Courses</a>
+    <a href="#instructors">For instructors</a>
+    <a href="#about">About</a>
+    <a href="#stats">Stats</a>
+    <button type="button" id="menu-settings">Settings</button>
+  </nav>
 
-  <div id="banner" class="banner" hidden>
-    <p>Passed a course at Ivy Tech? Join the student team that explains exam questions. <a href="#about">Apply here</a></p>
-    <button class="banner-x" aria-label="Dismiss announcement">✕</button>
-  </div>
 
   <main id="main"><div id="app"></div></main>
 
   <footer class="footer">
     <div class="footer-cols">
       <div><h4>Home</h4><a href="#home">Homepage</a><a href="#courses">Courses</a><a href="#stats">Stats</a><a href="#campuses">Campuses</a></div>
-      <div><h4>About</h4><a href="#about">About</a><a href="#about">Join the Team</a><a href="#instructors">For Instructors</a><a href="#instructor-login">Instructor Sign In</a></div>
-      <div><h4>Feedback</h4><a href="#feedback">Report a Bug</a><a href="#feedback">Feature Request</a><a href="#feedback">Course Request</a></div>
-      <div><h4>Legal</h4><a href="#legal">Terms of Use</a><a href="#legal">Privacy</a></div>
+      <div><h4>About</h4><a href="#about">About</a><a href="#about">Join the team</a><a href="#instructors">For instructors</a><a href="#instructor-login">Instructor sign-in</a></div>
+      <div><h4>Feedback</h4><a href="#feedback">Report a bug</a><a href="#feedback">Feature request</a><a href="#feedback">Course request</a></div>
+      <div><h4>Legal</h4><a href="#legal">Terms of use</a><a href="#legal">Privacy</a></div>
       <div class="footer-brand">
         <span class="brand-text" translate="no">Ivy<span class="brand-x">Exams</span></span>
         <span id="affiliation" class="affiliation"></span>
