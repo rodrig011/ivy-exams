@@ -74,6 +74,11 @@
   // with ?campus=<id> in the address (or change DEFAULT_CAMPUS). Lafayette is the default.
   const CAMPUSES = {
     lafayette: { name: "Lafayette", mascot: "mascot.webp", head: "mascot-head.webp", alt: "Wolf mascot in a green varsity jacket carrying a stack of books" },
+    // Mascots for campuses that are not live yet: shown on the Campuses page and with ?campus=<id>.
+    lawrenceburg: { name: "Lawrenceburg", live: false, mascot: "mascot-lawrenceburg.webp", head: "mascot-head-lawrenceburg.webp", alt: "Ludwig the Llama in a green Ivy Tech hoodie, giving a thumbs up" },
+    "hamilton-county": { name: "Hamilton County", live: false, mascot: "mascot-hamilton.webp", head: "mascot-head-hamilton.webp", alt: "The Hamilton County Boar in a green Ivy Tech jersey, waving" },
+    bloomington: { name: "Bloomington", live: false, mascot: "mascot-bloomington.webp", head: "mascot-head-bloomington.webp", alt: "The B-Town Bee in sunglasses and a green Ivy Tech jersey, giving two thumbs up" },
+    sellersburg: { name: "Sellersburg", live: false, mascot: "mascot-sellersburg.webp", head: "mascot-head-sellersburg.webp", alt: "Ivyn the Tree, a tree trunk with ivy leaves, in a green Ivy Tech sweater, waving" },
   };
   const DEFAULT_CAMPUS = "lafayette";
   const CAMPUS = CAMPUSES[new URLSearchParams(location.search).get("campus")] || CAMPUSES[DEFAULT_CAMPUS];
@@ -2131,8 +2136,9 @@
   // Lafayette is live. The rest of Ivy Tech's locations are listed as coming soon.
   const CAMPUS_LIST = ["Anderson", "Batesville", "Bloomington", "Columbus", "Crown Point", "East Chicago", "Elkhart", "Evansville", "Fort Wayne", "Franklin", "Gary", "Greencastle", "Hamilton County", "Indianapolis", "Kokomo", "Lafayette", "La Porte", "Lawrence", "Lawrenceburg", "Logansport", "Madison", "Marion", "Michigan City", "Muncie", "New Castle", "Peru", "Plainfield", "Richmond", "Rushville", "Scottsburg", "Sellersburg", "Shelbyville", "South Bend", "Terre Haute", "Valparaiso", "Warsaw"];
   function campusesView() {
-    const live = CAMPUS_LIST.filter((c) => CAMPUSES[slug(c)]);
-    const soon = CAMPUS_LIST.filter((c) => !CAMPUSES[slug(c)]);
+    const isLive = (c) => CAMPUSES[slug(c)] && CAMPUSES[slug(c)].live !== false;
+    const live = CAMPUS_LIST.filter(isLive);
+    const soon = CAMPUS_LIST.filter((c) => !isLive(c));
     app.innerHTML = `
       ${pageHead([{ label: "Home", href: "#home" }, { label: "Campuses" }], "Campuses", "Ivy Exams starts at Lafayette. Every Ivy Tech campus is next.")}
       <section class="wrap campuses">
@@ -2141,7 +2147,7 @@
           <a class="camp live" href="?campus=${slug(c)}#courses"><img src="${k.head}" width="160" height="160" alt="" /><span><strong>${esc(c)}</strong><small>${DATA.courses.length} courses · Open now</small></span><span class="pill solid">Live</span></a>`; }).join("")}</div>
         <div class="row-between"><h2 class="group">Coming soon</h2><label class="camp-search">${ICONS.search}<input id="camp-q" type="search" placeholder="Find your campus" aria-label="Find your campus" /></label></div>
         <div class="camp-grid" id="camp-soon">${soon.map((c) => `
-          <div class="camp" data-name="${esc(c.toLowerCase())}"><span class="camp-ini" aria-hidden="true">${esc(c.split(" ").map((w) => w[0]).join("").slice(0, 2))}</span><span><strong>${esc(c)}</strong><small>Coming soon</small></span></div>`).join("")}</div>
+          <div class="camp" data-name="${esc(c.toLowerCase())}">${CAMPUSES[slug(c)] ? `<img src="${CAMPUSES[slug(c)].head}" width="160" height="160" alt="" loading="lazy" />` : `<span class="camp-ini" aria-hidden="true">${esc(c.split(" ").map((w) => w[0]).join("").slice(0, 2))}</span>`}<span><strong>${esc(c)}</strong><small>Coming soon</small></span></div>`).join("")}</div>
         <p class="camp-none" hidden>No campus matches. <a href="#feedback">Tell us where you study</a>.</p>
         <div class="promo slim"><div><h2>Bring Ivy Exams to your campus</h2><p>Each campus gets its own team of students and its own mascot. If you want to start one, we’ll share everything we built at Lafayette.</p><a class="btn brand-btn" href="#feedback">Start a campus team</a></div></div>
       </section>`;
