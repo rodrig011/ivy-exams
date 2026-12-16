@@ -1,0 +1,7 @@
+# Local tooling, never deployed
+.claude/
+audit/
+skills-lock.json
+.impeccable/
+PRODUCT.md
+DESIGN.md
