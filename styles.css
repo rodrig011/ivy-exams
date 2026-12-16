@@ -1398,3 +1398,10 @@ math-field:focus, math-field:focus-within { outline: 2px solid var(--brand) !imp
 /* crowd line reads as one sentence (flex split "8%" onto its own line on phones) */
 .crowd-line { display: block; }
 .crowd-line svg { display: inline-block; vertical-align: -4px; margin-right: 4px; }
+/* one content column on wide screens: hero and sections share the same edges */
+.hero { max-width: var(--maxw); padding-left: var(--gutter); padding-right: var(--gutter); }
+/* "How it works" is a centered row of steps, so its title is centered with it */
+.how-wrap .section-h, .how-wrap .section-sub { text-align: center; margin-left: auto; margin-right: auto; }
+.how-line { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+/* header lines up with the content column on wide screens */
+@media (min-width: 768px) { .topbar { padding-left: max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter))); padding-right: max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter))); } }

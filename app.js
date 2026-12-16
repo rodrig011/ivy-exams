@@ -1588,7 +1588,10 @@
     const err = form.querySelector(".li-err");
     const go = (email, courses, via) => {
       session.set({ email, courses, via, since: new Date().toISOString() });
-      location.hash = next && courses.includes(next) ? `#dashboard-${next}` : `#dashboard-${courses[0]}`;
+      const target = next && courses.includes(next) ? `#dashboard-${next}` : `#dashboard-${courses[0]}`;
+      // The sign-in form also shows at #dashboard-… when there is no session. Setting the same hash
+      // fires no hashchange, so render the dashboard directly in that case.
+      if (location.hash === target) route(); else location.hash = target;
     };
     $("li-ivylearn").addEventListener("click", () => go("demo.instructor@ivytech.edu", demoCourses, "ivylearn"));
     $("li-demo").addEventListener("click", () => { $("li-email").value = "demo.instructor@ivytech.edu"; form.requestSubmit(); });
