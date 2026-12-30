@@ -23,19 +23,29 @@
   // A free-response question has type: "free" and an `answer` that is a number, an array of numbers
   // (any order, e.g. both roots), or a string. Optional: `accept` (other strings that count),
   // `tolerance` (absolute; default 0.5% of the answer), `unit` (shown after the box), `answerText`.
+  // "y =", "f(x) =", "f'(x) =" (MathLive writes the prime as ^′)
+  const LHS = /^\s*[a-z]\w*(?:\^?['′])*(?:\([a-z, ]*\))?'?\s*=(?!=)/i;
   const norm = (s) => String(s).toLowerCase().replace(/\$/g, "").replace(/\\,|\s+/g, "")
-    .replace(/^[a-z]\w*=/, "").replace(/−/g, "-").replace(/,(?=\d{3}(\D|$))/g, "");
+    .replace(LHS, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/−/g, "-").replace(/,(?=\d{3}(\D|$))/g, "");
   function toNum(s) {
-    const t = norm(s).replace(/[a-z°%]+$/i, "");
+    // Drop a unit typed after the number (24 m), but not math: 5x, 5pi and 5e are other numbers.
+    const t = norm(s).replace(/[a-z°%]+$/i, (u) => (/^(pi|e|x|y|z|i)$/.test(u) ? u : ""));
     let m = t.match(/^(-?\d*\.?\d+)\/(-?\d*\.?\d+)$/);
     if (m) return Number(m[1]) / Number(m[2]);
     m = t.match(/^(-?\d*\.?\d+)(?:e|\*10\^|x10\^|×10\^)(-?\d+)$/);
     if (m) return Number(m[1]) * Math.pow(10, Number(m[2]));
     return t !== "" && isFinite(Number(t)) ? Number(t) : NaN;
   }
+  // "5 m/s^2" when the unit is already printed beside the box; the math keyboard writes (5m)/(s^2).
+  function dropUnit(q, raw) {
+    if (!q.unit) return raw;
+    const u = norm(q.unit).replace(/[()]/g, ""), t = norm(raw).replace(/[()]/g, "");
+    return u && t.length > u.length && t.endsWith(u) ? t.slice(0, -u.length) : raw;
+  }
   const close = (v, a, tol) => Math.abs(v - a) <= (tol != null ? tol : Math.max(Math.abs(a) * 0.005, 1e-9));
   function sameAs(q, raw, target) {
     if (typeof target === "number") {
+      raw = dropUnit(q, raw);
       let v = toNum(raw);
       if (isNaN(v)) { const f = parseExpr(raw); v = f ? f({}) : NaN; }   // e.g. sqrt(2)/2 or 3pi
       return close(v, target, q.tolerance);
@@ -45,7 +55,7 @@
   // ---------- expressions: answers like 12x^2 - 2 or 2ln(x) + ln(y) ----------
   // Two expressions are the same answer if they give the same value at several sample points.
   function parseExpr(src) {
-    const s = String(src).replace(/\$/g, "").replace(/^\s*[a-z]\w*(\([a-z, ]*\))?'?\s*=(?!=)/i, "")
+    const s = String(src).replace(/\$/g, "").replace(LHS, "")
       .replace(/\\left|\\right|\\,|\\cdot|·|×/g, (m) => (/cdot|·|×/.test(m) ? "*" : ""))
       .replace(/\\ln/g, "ln").replace(/\\sin/g, "sin").replace(/\\cos/g, "cos").replace(/\\sqrt/g, "sqrt")
       .replace(/[{]/g, "(").replace(/[}]/g, ")").replace(/−/g, "-").toLowerCase();
@@ -100,7 +110,7 @@
   // The note for a known wrong answer: mistakes is { "<wrong answer>": "why" }.
   function mistakeKey(q, raw, keys) {
     return (keys || Object.keys(q.mistakes || {})).find((k) => q.expr ? sameExpr(raw, k)
-      : isFinite(Number(k)) ? close(toNum(raw), Number(k), q.tolerance) : words(raw) === words(k));
+      : isFinite(Number(k)) ? close(toNum(dropUnit(q, raw)), Number(k), q.tolerance) : words(raw) === words(k));
   }
   function mistakeFor(q, raw) {
     if (!q.mistakes) return null;

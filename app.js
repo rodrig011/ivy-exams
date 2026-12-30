@@ -39,12 +39,24 @@
     set(k, v) { const a = this.all(); a[k] = v; try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(a)); } catch {} },
   };
 
+  // MathJax can't measure math inside a closed <details>, so that math is typeset when it opens.
   function renderMath(el) {
+    el.querySelectorAll("details:not([open])").forEach((d) => {
+      if (d.classList.contains("mathjax_ignore")) return;
+      d.classList.add("mathjax_ignore");
+      d.addEventListener("toggle", () => { if (d.open && d.classList.contains("mathjax_ignore")) { d.classList.remove("mathjax_ignore"); renderMath(d); } });
+    });
     if (window.MathJax && window.MathJax.typesetPromise) {
       window.MathJax.typesetClear && window.MathJax.typesetClear([el]);
       window.MathJax.typesetPromise([el]).catch(() => {});
     }
   }
+
+  // Windows drawn over the page (settings, jump to a page, projector). Changing page closes them.
+  const overlays = new Set();
+  const closeOverlays = () => [...overlays].forEach((close) => close());
+  // The open study view, so a changed setting can refresh it without losing the student's place.
+  let study = null;
 
   const ICONS = {
     question: '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6.5 3.1C13 12.3 12 13 12 15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="20" r="1.8" fill="currentColor"/></svg>',
@@ -286,7 +298,8 @@
   }
   // MathLive's ASCII output -> what the grader reads: oo -> inf, "DNE" -> DNE, -(3)/(4) -> -3/4.
   const fromAscii = (a) => String(a).replace(/"([^"]*)"/g, "$1").replace(/\boo\b/g, "inf")
-    .replace(/\((-?\d*\.?\d+)\)/g, "$1").replace(/\s*\*\s*/g, "*").replace(/\b([A-Z]) (?=[A-Z]\b)/g, "$1").trim();
+    .replace(/\((-?\d*\.?\d+)\)/g, (m, n, at, all) =>   // keep the ones that multiply or hold a sign: 2(3), (-3)^2
+      (/[\w)]\s*$/.test(all.slice(0, at)) || /^\s*[\w(^]/.test(all.slice(at + m.length)) ? m : n)).replace(/\s*\*\s*/g, "*").replace(/\b([A-Z]) (?=[A-Z]\b)/g, "$1").trim();
   const MATH_LATEX = { frac: "\\frac{#@}{#?}", pow: "^{#?}", sq: "^2", sqrt: "\\sqrt{#@}", paren: "\\left(#?\\right)", pi: "\\pi", ln: "\\ln\\left(#?\\right)", exp: "e^{#?}", inf: "\\infty", dne: "\\text{DNE}" };
   function enhanceMathInput(box, inp, onType) {
     loadMathLive().then((ok) => {
@@ -296,8 +309,11 @@
       mf.setAttribute("aria-label", "Your final answer");
       mf.mathVirtualKeyboardPolicy = "auto";
       mf.smartFence = true;
+      const typed = inp.value.trim(), hadFocus = document.activeElement === inp;
       inp.insertAdjacentElement("beforebegin", mf);
       inp.hidden = true;
+      if (typed) mf.setValue(inp.dataset.latex || mathToTex(typed));   // keep what was typed while this loaded
+      if (hadFocus) mf.focus();
       const pv = box.querySelector(".free-preview"); if (pv) { pv.remove(); }
       mf.addEventListener("input", () => { inp.value = fromAscii(mf.getValue("ascii-math")); inp.dataset.latex = mf.getValue("latex"); onType(); });
       mf.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); inp.form.requestSubmit(); } });
@@ -338,7 +354,9 @@
     const old = T.grade(q, raw);
     const key = mod && answerKey(q);
     if (!key || !(mod.engineReady() || key.check === "interval")) return { correct: old, reason: "old-grader" };
-    const r = mod.checkAnswer(latex || mathToTex(raw), key);
+    // "f'(x) = 12x^2 - 2" when the key is only the right-hand side: the engine can't read f'(x).
+    const tex = String(latex || mathToTex(raw)).replace(/^\s*[a-zA-Z](?:'|\^\{?\\(?:double)?prime\}?)*\s*(?:(?:\\left)?\([a-z]\s*(?:\\right)?\))?\s*=/, (m) => (key.latex.includes("=") || !/prime|'/.test(m) ? m : ""));
+    const r = mod.checkAnswer(tex, key);
     const strict = !!q.check && q.check !== "equivalent";
     if (r.reason === "could-not-read" && (strict || !old)) return { correct: false, reason: r.reason, unreadable: true };
     if (strict || r.correct || !old) return r;
@@ -544,7 +562,7 @@
       const bot = bubble("assistant", "Thinking…");
       bot.classList.add("pending");
       try {
-        const answer = await askTutor(ref, course, q, selected, chat.slice(-12), (t) => setBubble(bot, t));
+        const answer = await askTutor(ref, course, q, selected, chat.slice(-11), (t) => setBubble(bot, t));
         setBubble(bot, answer);
         chat.push({ role: "assistant", text: answer });
         renderMath(bot);
@@ -678,12 +696,6 @@
       wireAsk(tutor, { ref, course, q, selected: kind === "peek" ? null : selected });
       const nb = tutor.querySelector(".next-q");
       if (nb) nb.addEventListener("click", opts.onNext);
-      // MathJax can't measure math inside a closed <details>, so typeset it when it opens.
-      const wr = tutor.querySelector("details.written");
-      if (wr && !wr.open) {
-        wr.classList.add("mathjax_ignore");
-        wr.addEventListener("toggle", () => { if (wr.open && wr.classList.contains("mathjax_ignore")) { wr.classList.remove("mathjax_ignore"); renderMath(wr); } });
-      }
       renderMath(tutor);
       wirePlayer(tutor, kind === "wrong" && settings.get("autoplay") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
       reveal.hidden = true;
@@ -752,21 +764,29 @@
     const record = async () => {
       if (grading) return;
       let ok, reason = null;
+      const answer = picked;
       if (free) {
         grading = true; submit.disabled = true;
+        const latex = box.querySelector(".free-input").dataset.latex;
         // Usually loaded by now; don't keep the student waiting on a slow network.
         const mod = await Promise.race([loadAnswerCheck(), new Promise((r) => setTimeout(() => r(null), 3000))]);
-        const g = gradeFree(q, picked, box.querySelector(".free-input").dataset.latex, mod);
+        const g = gradeFree(q, answer, latex, mod);
         grading = false;
+        const left = !submit.isConnected;   // moved to another question while this one was being checked
+        if (left && g.unreadable) return;
+        if (left) { save(answer, g.correct, g.reason); return; }
         if (g.unreadable) { showNote(mod.messageFor(g.reason)); submit.disabled = false; return; }
         ok = g.correct; reason = g.reason;
         if (!ok && mod) showNote(mod.messageFor(reason));   // "Don't forget + C.", "Give the exact value."
-      } else ok = picked === q.answer;
-      // `reason` is optional: saves from before it existed still load.
-      if (opts.persist !== false) progress.set(qid, free ? { answer: picked, correct: ok, hints: hintsUsed, ...(reason ? { reason } : {}) } : { selected: picked, correct: ok });
-      mark(picked, true, ok);
-      if (opts.onAnswered) opts.onAnswered();
+      } else ok = answer === q.answer;
+      mark(answer, true, ok);
+      save(answer, ok, reason);
     };
+    function save(answer, ok, reason) {
+      // `reason` is optional: saves from before it existed still load.
+      if (opts.persist !== false) progress.set(qid, free ? { answer, correct: ok, hints: hintsUsed, ...(reason ? { reason } : {}) } : { selected: answer, correct: ok });
+      if (opts.onAnswered) opts.onAnswered();
+    }
 
     if (free) {
       const inp = box.querySelector(".free-input");
@@ -784,6 +804,7 @@
         }, 120);
       };
       inp.addEventListener("input", () => { delete inp.dataset.latex; onType(); });
+      if (opts.typed && !saved) { inp.value = opts.typed.value; if (opts.typed.latex) inp.dataset.latex = opts.typed.latex; onType(); }
       enhanceMathInput(box, inp, onType);
       if (!saved) loadAnswerCheck();
       box.querySelectorAll(".mk").forEach((b) => {
@@ -1061,7 +1082,7 @@
             ? `<p>Based on the questions you missed, review these topics first, or retry every question you got wrong.</p>
                <div class="coach-chips">${weak.list.map(([t, n]) =>
                  `<a href="#topic-${course.id}--${slug(t)}">${esc(t)} <span>${n} missed</span></a>`).join("")}</div>
-               <a class="btn dark" href="#review-${course.id}">${ICONS.target} ${(() => { const k = weak.list.reduce((t, [, n]) => t + n, 0); return k === 1 ? "Retry your missed question" : `Review Your ${k} Mistakes`; })()}</a>`
+               <a class="btn dark" href="#review-${course.id}">${ICONS.target} ${(() => { const k = weak.list.reduce((t, [, n]) => t + n, 0); return k === 1 ? "Retry your missed question" : `Review your ${k} mistakes`; })()}</a>`
             : weak.answered
               ? `<p>No missed questions so far in ${esc(course.code)}. Keep going with a new exam.</p>`
               : `<p>Answer a few questions and Ivy Exams will tell you which topics to review. Every question comes with a step-by-step explanation.</p>`}
@@ -1107,10 +1128,17 @@
     return rank ? items.map((it, i) => [it, rank(it), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]) : items;
   }
 
-  function practiceView(course, backHref, questions, inTopic, retry, note) {
-    let idx = 0;
+  function practiceView(course, backHref, questions, inTopic, retry, note, keep) {
     let showTopics = settings.get("topics");
     questions = orderQuestions(questions, settings.get("order"));
+    let idx = keep ? Math.max(0, questions.findIndex((it) => it.qid === keep.qid)) : 0;
+    let typed = keep && keep.typed;
+    study = { refresh() {
+      const inp = document.querySelector("#question .free-input");
+      const now = inp && !inp.disabled && inp.value ? { value: inp.value, latex: inp.dataset.latex } : null;
+      stopPlayer();
+      practiceView(course, backHref, questions.slice().sort((a, b) => a.n - b.n), inTopic, retry, note, { qid: questions[idx].qid, typed: now });
+    } };
 
     app.innerHTML = `
       <section class="study">
@@ -1139,6 +1167,7 @@
     const qbox = document.getElementById("question");
 
     function drawList() {
+      if (!qlist.isConnected) return;
       const all = progress.all();
       qlist.innerHTML = questions.map((item, i) => {
         const st = all[item.qid];
@@ -1156,10 +1185,11 @@
     function drawQuestion() {
       const item = questions[idx];
       mountQuestion(qbox, {
-        ...item, course, inTopic, retry, title: `Question ${item.n}`,
+        ...item, course, inTopic, retry, typed, title: `Question ${item.n}`,
         onAnswered: drawList,
         onNext: idx < questions.length - 1 ? () => go(idx + 1) : null,
       });
+      typed = null;
       document.getElementById("prev").disabled = idx === 0;
       document.getElementById("next").disabled = idx === questions.length - 1;
     }
@@ -1189,7 +1219,12 @@
       if (!settings.get("keys") || document.querySelector(".modal-back") || /^(INPUT|TEXTAREA|SELECT|MATH-FIELD)$/.test(e.target.tagName) || e.target.isContentEditable || e.target.tagName === "SUMMARY" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "ArrowRight" && idx < questions.length - 1) go(idx + 1);
       else if (e.key === "ArrowLeft" && idx > 0) go(idx - 1);
-      else if (e.key === "Enter") { e.preventDefault(); qbox._submit && qbox._submit(); }
+      else if (e.key === "Enter") {
+        // Enter on a focused button or link presses it; on the choice already picked, it submits.
+        const b = e.target.closest("button, a");
+        if (b && !b.classList.contains("picked")) return;
+        e.preventDefault(); qbox._submit && qbox._submit();
+      }
       else if (e.key.length === 1) {
         const i = LETTERS.indexOf(e.key.toUpperCase());
         if (i >= 0 && qbox._choose) qbox._choose(i);
@@ -1219,7 +1254,7 @@
     app.innerHTML = `
       ${pageHead([{ label: "Home", href: "#home" }, { label: "For instructors" }], "For instructors", "How Ivy Exams works with instructors.")}
       <section class="wrap narrow prose">
-        <p class="lead">Ivy Exams is a free study tool run by Ivy Tech students. It uses past exams the way a tutor would: as practice. When a student misses a question, a step-by-step explanation recorded by a student who already passed the course shows them how to solve it, and then they practice that topic until they can solve it alone.</p>
+        <p class="lead">Ivy Exams is a free study tool run by Ivy Tech students. It uses past exams the way a tutor would: as practice. When a student misses a question, a step-by-step explanation from a student who already passed the course shows them how to solve it, and then they practice that topic until they can solve it alone.</p>
 
         <h2 class="section-h left">Our commitments to instructors</h2>
         <div class="commit">
@@ -1395,6 +1430,8 @@
   // ---------- settings window ----------
   function openSettings(applyTheme) {
     if (document.querySelector(".modal-back")) return;
+    closeOverlays();
+    const before = JSON.stringify({ ...settings.all(), theme: "" });
     const opener = document.activeElement;
     const ICON_SET = {
       general: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="9" cy="6" r="2.4" fill="var(--surface)" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="12" r="2.4" fill="var(--surface)" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="18" r="2.4" fill="var(--surface)" stroke="currentColor" stroke-width="2"/></svg>',
@@ -1509,11 +1546,14 @@
       const sr = pane.querySelector("#set-reset");
       if (sr) sr.addEventListener("click", () => close(false));
     };
+    const dismiss = () => close(false);
     const close = (rerender = true) => {
+      overlays.delete(dismiss);
       back.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey, true);
-      if (rerender && /^(exam|topic|review)-/.test(location.hash.slice(1))) route();
+      if (rerender && study && JSON.stringify({ ...settings.all(), theme: "" }) !== before) study.refresh();
       if (opener && opener.focus) opener.focus();
     };
+    overlays.add(dismiss);
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === "Tab") {
@@ -1548,6 +1588,8 @@
   }
   function openPalette() {
     if (document.querySelector(".palette")) return;
+    closeOverlays();
+    const opener = document.activeElement;
     const all = paletteItems();
     const back = document.createElement("div");
     back.className = "palette";
@@ -1559,7 +1601,9 @@
     document.body.appendChild(back);
     const input = back.querySelector("input"), list = back.querySelector(".pal-list");
     let shown = [], at = 0;
-    const close = () => { back.remove(); document.removeEventListener("keydown", onKey, true); };
+    const close = () => { overlays.delete(close); back.remove(); document.removeEventListener("keydown", onKey, true); };
+    const cancel = () => { close(); if (opener && opener.focus) opener.focus(); };
+    overlays.add(close);
     const go = (i) => { const it = shown[i]; if (!it) return; close(); location.hash = it[1]; };
     const draw = () => {
       const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -1568,7 +1612,8 @@
       list.innerHTML = shown.length ? shown.map(([l, , k], i) => `<li role="option" aria-selected="${i === at}" data-i="${i}"><span>${esc(l)}</span><em>${k}</em></li>`).join("") : `<li class="pal-none">Nothing matches “${esc(input.value)}”.</li>`;
     };
     const onKey = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "Escape") { e.preventDefault(); cancel(); }
+      else if (e.key === "Tab") e.preventDefault();   // the list is moved with the arrows; keep focus in the window
       else if (e.key === "ArrowDown") { e.preventDefault(); at = Math.min(shown.length - 1, at + 1); draw(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); at = Math.max(0, at - 1); draw(); }
       else if (e.key === "Enter") { e.preventDefault(); go(at); }
@@ -1577,7 +1622,7 @@
     document.addEventListener("keydown", onKey, true);
     input.addEventListener("input", () => { at = 0; draw(); });
     list.addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li) go(Number(li.dataset.i)); });
-    back.addEventListener("mousedown", (e) => { if (e.target === back) close(); });
+    back.addEventListener("mousedown", (e) => { if (e.target === back) { e.preventDefault(); cancel(); } });
     draw();
     input.focus();
   }
@@ -1694,6 +1739,8 @@
     set(k, v) { const a = this.all(); a[k] = v; try { localStorage.setItem(this.key, JSON.stringify(a)); } catch {} },
   };
   const DAY = 864e5;
+  const isoDay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };   // local date, for <input type="date">
+  const daysUntil = (t) => Math.round((new Date(t).setHours(12, 0, 0, 0) - new Date().setHours(12, 0, 0, 0)) / DAY);   // calendar days
   const fmtDate = (d) => new Date(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
   function courseQuestions(course) {
@@ -1748,7 +1795,7 @@
     const exams = instStore.get("exams-" + course.id, null) || [
       { name: "Exam 2", date: e1 }, { name: "Final Exam", date: schoolDay(e1 + 30 * DAY) },
     ];
-    const next = exams.filter((e) => e.date > Date.now() - DAY).sort((a, b) => a.date - b.date)[0] || null;
+    const next = exams.filter((e) => daysUntil(e.date) >= 0).sort((a, b) => a.date - b.date)[0] || null;
     return { st, topics, enrolled, active, lastWeek, heat, peak, roster, exams, next };
   }
 
@@ -1816,7 +1863,8 @@
       else if (e.key === "ArrowLeft" && stage > 0) { e.preventDefault(); stage--; draw(); }
     };
     const opener = document.activeElement;
-    function close() { back.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", key, true); if (opener && opener.focus) opener.focus(); }
+    function close() { overlays.delete(close); back.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", key, true); if (opener && opener.focus) opener.focus(); }
+    overlays.add(close);
     document.addEventListener("keydown", key, true);
     document.body.appendChild(back); document.body.style.overflow = "hidden";
     draw();
@@ -1846,11 +1894,11 @@
     const local = me.email.split("@")[0];
     const firstName = /[._]/.test(local) ? local.split(/[._]/)[0].replace(/\d+/g, "") : "";
     const hello = firstName ? firstName[0].toUpperCase() + firstName.slice(1) : "";
-    const daysTo = S.next ? Math.max(0, Math.ceil((S.next.date - Date.now()) / DAY)) : null;
+    const daysTo = S.next ? daysUntil(S.next.date) : null;
     const reteach = S.topics.filter((t) => t.status === "struggling" || t.status === "watch").slice(0, 3);
     const questionFor = (topic) => hardest.find((x) => x.q.topic === topic);
     const review = reviewStore.all();
-    const pending = qs.filter((x) => !(review[x.qid] && review[x.qid].status)).length;
+    const pending = qs.filter((x) => !(review[x.qid] && review[x.qid].status && review[x.qid].status !== "pending")).length;
     const courseTabs = DATA.courses.filter((c) => me.courses.includes(c.id)).map((c) => `<a class="dash-tab" href="#dashboard-${c.id}--${tab}" ${c.id === course.id ? 'aria-current="page"' : ""}>${esc(c.code)}</a>`).join("");
     const statusChip = (s) => `<span class="pill ${s}">${{ struggling: "Struggling", watch: "Watch", improving: "Improving", solid: "Solid" }[s]}</span>`;
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], BLOCKS = ["12a", "3a", "6a", "9a", "12p", "3p", "6p", "9p"];
@@ -1872,7 +1920,7 @@
         <div class="brief-head">
           <div><h2>${hello ? `Hi ${esc(hello)}, here` : "Here"}’s your week in ${esc(course.code)}</h2>
             <p class="muted">A 2-minute read. ${instStore.get("digest", true) ? "On the live site, this page would also arrive by email every Monday at 7 AM." : ""}</p></div>
-          ${S.next ? `<div class="countdown"><strong>${daysTo}</strong><span>days to ${esc(S.next.name)}<br><small>${fmtDate(S.next.date)}</small></span></div>` : ""}
+          ${S.next ? `<div class="countdown"><strong>${daysTo}</strong><span>${daysTo === 1 ? "day" : "days"} to ${esc(S.next.name)}<br><small>${fmtDate(S.next.date)}</small></span></div>` : ""}
         </div>
         <div class="ikpis">
           <div><span>Students practicing</span><strong>${S.active}</strong><em class="${S.active >= S.lastWeek ? "up" : "down"}">${S.active >= S.lastWeek ? "▲" : "▼"} ${Math.abs(S.active - S.lastWeek)} vs last week</em></div>
@@ -1978,7 +2026,7 @@
               </fieldset>
               <div class="set-opts">
                 <label><span class="free-label">Questions</span><select id="set-n" class="free-input"><option>5</option><option selected>8</option><option>12</option></select></label>
-                <label><span class="free-label">Due</span><input id="set-due" class="free-input" type="date" value="${new Date((S.next ? S.next.date - 2 * DAY : Date.now() + 7 * DAY)).toISOString().slice(0, 10)}"/></label>
+                <label><span class="free-label">Due</span><input id="set-due" class="free-input" type="date" value="${isoDay(S.next ? S.next.date - 2 * DAY : Date.now() + 7 * DAY)}"/></label>
               </div>
               <label class="li-course"><input type="checkbox" id="set-credit" ${canvas ? "" : "disabled"}/> Give completion credit in the IvyLearn gradebook ${canvas ? "" : `<small class="muted">(connect IvyLearn first)</small>`}</label>
               <p class="li-err" role="alert" hidden></p>
@@ -1986,7 +2034,7 @@
             </form>
           </section>
           <section class="dash-card">
-            <h2>Your Practice sets</h2>
+            <h2>Your practice sets</h2>
             <p class="muted">Share the link anywhere, or add it to a module in IvyLearn.</p>
             <div class="sets">${sets.length ? sets.slice().reverse().map((s) => { const link = `${location.origin}${location.pathname}${location.search}#set-${course.id}--${s.topics.join(".")}--${s.n}`; const started = 6 + (s.n * 3 + s.topics.length * 5) % 19; return `
               <article class="set-card">
@@ -2093,7 +2141,7 @@
           <h2>Exam dates</h2>
           <p class="muted">${canvas ? "Read from your IvyLearn calendar (demo). You can change them here." : "Used for the countdown and to send students spaced review before each exam."}</p>
           <form id="exam-dates" class="exam-dates">
-            ${S.exams.map((e, i) => `<label><input class="free-input" data-i="${i}" data-f="name" value="${esc(e.name)}" aria-label="Exam name"/><input class="free-input" type="date" data-i="${i}" data-f="date" value="${new Date(e.date).toISOString().slice(0, 10)}" aria-label="${esc(e.name)} date"/></label>`).join("")}
+            ${S.exams.map((e, i) => `<label><input class="free-input" data-i="${i}" data-f="name" value="${esc(e.name)}" aria-label="Exam name"/><input class="free-input" type="date" data-i="${i}" data-f="date" value="${isoDay(e.date)}" aria-label="${esc(e.name)} date"/></label>`).join("")}
             <button class="btn dark" type="submit">Save dates</button>
           </form>
           <label class="set-row"><span><strong>Monday email</strong><span>On the live site, the This Week page would arrive in your Ivy Tech inbox every Monday at 7 AM.</span></span>
@@ -2133,7 +2181,11 @@
     }));
     pane.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", () => { instStore.set("canvas", !canvas); rerender(); toast(canvas ? "IvyLearn disconnected (demo)." : `${ICONS.check} Connected to IvyLearn (demo). Roster, gradebook and exam dates are now available.`); }));
     pane.querySelectorAll("[data-message]").forEach((b) => b.addEventListener("click", () => toast(`${ICONS.mail} Demo: on the live site this opens an IvyLearn message to those ${b.dataset.message} students, with a link to a practice set.`)));
-    pane.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy).catch(() => {}); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy link"), 1500); }));
+    pane.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => {
+      Promise.resolve().then(() => navigator.clipboard.writeText(b.dataset.copy))
+        .then(() => { b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy link"), 1500); })
+        .catch(() => prompt("Copy this link:", b.dataset.copy));
+    }));
     pane.querySelectorAll("[data-module]").forEach((b) => b.addEventListener("click", () => canvas
       ? toast(`${ICONS.check} Added “${esc(b.dataset.module)}” to your next module in IvyLearn (demo).`)
       : toast("Connect IvyLearn first, or copy the link and add it to a module as an external URL.")));
@@ -2177,6 +2229,8 @@
         reviewStore.set(id, { status: s, by: me.email, at: new Date().toISOString() });
         el.dataset.status = s;
         el.querySelector(".rq-status").textContent = { approved: "Approved", hidden: "Hidden from students", pending: "Needs your review" }[s];
+        const badge = app.querySelector(".dash-nav .badge"), all = reviewStore.all();
+        if (badge) { const n = qs.filter((x) => !(all[x.qid] && all[x.qid].status && all[x.qid].status !== "pending")).length; badge.textContent = n; badge.hidden = !n; }
       };
       el.querySelector(".rq-approve").addEventListener("click", () => setStatus(el.dataset.status === "approved" ? "pending" : "approved"));
       el.querySelector(".rq-hide").addEventListener("click", () => setStatus(el.dataset.status === "hidden" ? "pending" : "hidden"));
@@ -2214,7 +2268,7 @@
     qi.addEventListener("input", () => {
       const v = qi.value.trim().toLowerCase(); let n = 0;
       app.querySelectorAll("#camp-soon .camp").forEach((el) => { const on = el.dataset.name.includes(v); el.hidden = !on; n += on; });
-      app.querySelector(".camp-none").hidden = n > 0;
+      app.querySelector(".camp-none").hidden = n > 0 || live.some((c) => c.toLowerCase().includes(v));
     });
   }
 
@@ -2223,7 +2277,7 @@
       ${pageHead([{ label: "Home", href: "#home" }, { label: "About" }], "About")}
       <section class="wrap narrow prose">
         <p>Ivy Exams is a free study site made by Ivy Tech students for Ivy Tech students. It is not an exam bank: it is a tutor that uses past exams as practice.
-        Every question has a step-by-step explanation recorded by a student who already passed the course, and when you miss a question it shows you why and sends you to more practice on that topic.</p>
+        Every question has a written step-by-step explanation from a student who already passed the course, and when you miss a question it shows you why and sends you to more practice on that topic.</p>
         <h2 class="section-h left">Join the content team</h2>
         <p>Passed a course that's on Ivy Exams, or one that should be? We're looking for students to record explanations and review them. <a href="#feedback">Get in touch</a>.</p>
         <p>Your progress is saved in your browser, so you can pick up where you left off.</p>
@@ -2254,6 +2308,7 @@
   }
 
   function notFound() {
+    document.title = "Page not found · Ivy Exams";
     app.innerHTML = `${pageHead([{ label: "Home", href: "#home" }], "Page not found")}
       <section class="wrap narrow prose"><p><a href="#courses">Back to courses</a></p></section>`;
   }
@@ -2264,21 +2319,30 @@
   function route() {
     document.onkeydown = null;
     stopPlayer();
+    closeOverlays();
+    study = null;
     document.title = "Ivy Exams";
     window.scrollTo(0, 0);
     const h = location.hash.replace(/^#/, "");
     document.querySelectorAll(".topnav a, .mobile-menu a").forEach((a) => {
       const name = a.getAttribute("href").slice(1);
-      a.classList.toggle("on", name === (h === "try" ? "home" : /^(dashboard|instructor-login)/.test(h) ? "instructors" : h || "home") || (name === "courses" && /^(exams|topics|exam|topic|review)-/.test(h)));
+      a.classList.toggle("on", name === (h === "try" ? "home" : /^(dashboard|instructor-login)/.test(h) ? "instructors" : h || "home") || (name === "courses" && /^(exams|topics|exam|topic|review|set)-/.test(h)));
     });
-    document.body.classList.toggle("studying", /^(exam|topic|review)-/.test(h));
+    document.body.classList.toggle("studying", /^(exam|topic|review|set)-/.test(h));
 
     if (!h || h === "home") return homeView();
+    const NAMES = { courses: "Courses", about: "About", feedback: "Feedback" };
+    if (NAMES[h]) document.title = `${NAMES[h]} · Ivy Exams`;
     if (h === "courses") return coursesView();
     if (h === "about") return aboutView();
     if (h === "feedback") return feedbackView();
     if (h === "instructors") { document.title = "For instructors · Ivy Exams"; return instructorsView(); }
-    if (h === "try") return homeView();
+    if (h === "try") {
+      homeView();
+      const demo = document.getElementById("try"), bar = document.querySelector(".topbar");
+      if (demo) window.scrollTo(0, demo.getBoundingClientRect().top + scrollY - bar.offsetHeight - 12);
+      return;
+    }
     if (h === "stats") { document.title = "Stats · Ivy Exams"; return statsView(); }
     if (h === "legal") { document.title = "Terms and privacy · Ivy Exams"; return legalView(); }
     if (h === "instructor-login") { document.title = "Instructor sign-in · Ivy Exams"; return instructorLoginView(); }
@@ -2369,6 +2433,18 @@
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
   }, true);
+
+  // Routes live in the hash, so the skip link moves focus itself instead of changing the address.
+  document.querySelector(".skip").addEventListener("click", (e) => {
+    e.preventDefault();
+    const main = document.getElementById("main");
+    main.tabIndex = -1; main.focus();
+  });
+  // "Instructor sign-in" while already there starts the form over (same hash, so no hashchange).
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href="#instructor-login"]');
+    if (a && location.hash === "#instructor-login") route();
+  });
 
   window.addEventListener("hashchange", route);
   // MathJax loads with defer; typeset the first page once it's ready.
