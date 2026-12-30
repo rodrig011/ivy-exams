@@ -83,3 +83,4 @@ h1, h2, h3, .q-title { font-weight: 600; letter-spacing: -.01em; }
 @media (max-width: 860px) { .study .qlist { flex-direction: row; } }
 [data-theme="dark"] .prose p > a, [data-theme="dark"] .crumbs a:hover { color: var(--link); }
 [data-theme="dark"] { --bad: #ff8787; }
+@media (min-width: 1000px) { .pv { grid-row: 1; } .topbar { grid-row: 2; } main { grid-row: 3; } .footer { grid-row: 4; } }
