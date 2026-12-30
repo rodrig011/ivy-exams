@@ -21,6 +21,26 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" />
   <link rel="stylesheet" href="styles.css" />
   <script>
+    // Redesign preview (not live until one is chosen). ?v=a, ?v=b or ?v=c shows a proposed design and
+    // ?v=now the current one; the choice is kept for this tab. With neither, nothing changes.
+    (function () {
+      var p = new URLSearchParams(location.search).get("v"), v = "";
+      try { if (p) sessionStorage.setItem("ivy-design", p); v = p || sessionStorage.getItem("ivy-design") || ""; } catch (e) { v = p || ""; }
+      v = v || window.IVY_DESIGN_DEFAULT || "";
+      if (!/^(a|b|c|now)$/.test(v)) return;
+      var d = document.documentElement;
+      d.setAttribute("data-preview", v);
+      if (v === "now") return;
+      d.setAttribute("data-design", v);
+      var fonts = {
+        a: "family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;600;700",
+        b: "family=Archivo:wght@400;600;700;800",
+        c: "family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500"
+      };
+      document.write('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?' + fonts[v] + '&display=swap" /><link rel="stylesheet" href="designs/' + v + '.css" />');
+    })();
+  </script>
+  <script>
     window.MathJax = {
       tex: { inlineMath: [["$", "$"]], displayMath: [["$$", "$$"]] },
       svg: { fontCache: "global" },
@@ -90,6 +110,7 @@
   </script>
   <script src="data.js"></script>
   <script src="tutor-prompt.js"></script>
+  <script>if (document.documentElement.getAttribute("data-preview")) document.write('<script src="designs/homes.js"><\/script><script src="designs/shell.js"><\/script>');</script>
   <script src="app.js"></script>
 </body>
 </html>

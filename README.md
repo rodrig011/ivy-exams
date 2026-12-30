@@ -100,3 +100,10 @@ Planned, each needs an account and a key in Vercel's environment variables (neve
 | Forms (feedback, campus teams) | Tally | |
 
 Student names from IvyLearn are FERPA-protected: don't send them to any third-party service without Ivy Tech's approval.
+
+## Redesign preview (December 2026)
+
+Three proposed designs live in `designs/` and are off by default, so the site looks the same until one is chosen.
+Open the site with `?v=a` (exam sheet), `?v=b` (campus poster) or `?v=c` (study desk) to see one; a bar at the top switches between them and the current design.
+`designs/homes.js` holds the three home pages, `designs/shell.js` the switcher, B's tab bar and C's sidebar, and `designs/<version>.css` the look of every page.
+Once one is chosen, make it the default in `index.html` and remove the other two and the switcher.

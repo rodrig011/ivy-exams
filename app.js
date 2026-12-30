@@ -10,6 +10,9 @@
   const affEl = document.getElementById("affiliation");
   if (affEl) affEl.textContent = AFFILIATION_TEXT ? AFFILIATION_TEXT + ". " : "";
 
+  // Proposed redesigns (preview only): "a", "b" or "c", set by the script in index.html. "" is the current design.
+  const DESIGN = document.documentElement.getAttribute("data-design") || "";
+
   // ---------- helpers ----------
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -828,6 +831,13 @@
 
   // ---------- views ----------
   function homeView() {
+    const homeDesign = window.IVY_HOMES && window.IVY_HOMES[DESIGN];
+    if (homeDesign) {
+      app.innerHTML = homeDesign({ esc, ICONS, CAMPUS, CAMPUSES, DATA, progress, demoHTML });
+      wireDemo();
+      if (location.hash === "#try") document.getElementById("try").scrollIntoView();
+      return;
+    }
     const demoCourse = findCourse(DEMO.courseId);
     const demoExam = demoCourse && demoCourse.exams.find((e) => e.id === DEMO.examId);
     const demoQ = demoExam && demoExam.questions[DEMO.index];
@@ -941,34 +951,51 @@
         </div>
       </section>`;
 
-    if (demoQ) {
-      const box = document.getElementById("demo-q");
-      const hint = document.getElementById("demo-hint");
-      const HINTS = {
-        calc: "Answers can be expressions. Use the math bar for exponents, fractions and roots, or just type them.",
-        free: "Like a real Ivy Tech exam: solve it on paper, then type your final answer. Try a wrong one, or ask for a hint.",
-      };
-      let kind = "free";
-      const mountDemo = () => {
-        const d = kind === "free" ? DEMO_FREE : DEMO;
-        const c = findCourse(d.courseId);
-        const e = c && c.exams.find((x) => x.id === d.examId);
-        const q = e && e.questions[d.index];
-        if (!q) return;
-        hint.textContent = HINTS[kind];
-        mountQuestion(box, {
-          q, qid: "demo", ref: `${d.courseId}/${d.examId}/${d.index}`, source: `${c.code}, ${e.term} ${e.name}`, course: c,
-          title: "Sample question", hLevel: 2, persist: false,
-        });
-      };
-      document.querySelectorAll(".demo-tab").forEach((t) => t.addEventListener("click", () => {
-        kind = t.dataset.k;
-        document.querySelectorAll(".demo-tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
-        mountDemo();
-      }));
+    if (demoQ) wireDemo();
+  }
+
+  // Wires the live sample question on the home page (any design): #demo-q, #demo-hint, .demo-tab, #demo-reset.
+  function wireDemo() {
+    const box = document.getElementById("demo-q");
+    if (!box) return;
+    const hint = document.getElementById("demo-hint");
+    const HINTS = {
+      calc: "Answers can be expressions. Use the math bar for exponents, fractions and roots, or just type them.",
+      free: "Like a real Ivy Tech exam: solve it on paper, then type your final answer. Try a wrong one, or ask for a hint.",
+    };
+    let kind = "free";
+    const mountDemo = () => {
+      const d = kind === "free" ? DEMO_FREE : DEMO;
+      const c = findCourse(d.courseId);
+      const e = c && c.exams.find((x) => x.id === d.examId);
+      const q = e && e.questions[d.index];
+      if (!q) return;
+      hint.textContent = HINTS[kind];
+      mountQuestion(box, {
+        q, qid: "demo", ref: `${d.courseId}/${d.examId}/${d.index}`, source: `${c.code}, ${e.term} ${e.name}`, course: c,
+        title: "Sample question", hLevel: 2, persist: false,
+      });
+    };
+    document.querySelectorAll(".demo-tab").forEach((t) => t.addEventListener("click", () => {
+      kind = t.dataset.k;
+      document.querySelectorAll(".demo-tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
       mountDemo();
-      document.getElementById("demo-reset").addEventListener("click", mountDemo);
-    }
+    }));
+    mountDemo();
+    const reset = document.getElementById("demo-reset");
+    if (reset) reset.addEventListener("click", mountDemo);
+  }
+
+  // The live sample question block, shared by the redesigned home pages.
+  function demoHTML() {
+    return `
+      <div class="demo-tabs" role="tablist" aria-label="Sample course">
+        <button role="tab" class="demo-tab" data-k="free" aria-selected="true">College Algebra</button>
+        <button role="tab" class="demo-tab" data-k="calc" aria-selected="false">Calculus</button>
+      </div>
+      <p class="demo-hint" id="demo-hint"></p>
+      <div id="demo-q"></div>
+      <div class="demo-foot"><button class="btn ghost" id="demo-reset">Start over</button></div>`;
   }
 
   // Line art behind each course tile, by subject (drawn in a darker shade of the tile color).
